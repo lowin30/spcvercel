@@ -39,7 +39,7 @@ export default function PresupuestosFinalesClient({
         (params: Record<string, string | null>) => {
             const newSearchParams = new URLSearchParams(searchParams.toString())
             for (const [key, value] of Object.entries(params)) {
-                if (value === null || value === 'todos') {
+                if (value === null || (value === 'todos' && key !== 'tab')) {
                     newSearchParams.delete(key)
                 } else {
                     newSearchParams.set(key, value)
