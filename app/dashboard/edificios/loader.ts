@@ -66,7 +66,7 @@ export async function getEdificiosData(filters: { search?: string, id_administra
         }
 
         edificiosRes = await executeSecureQuery(
-            query.order("created_at", { ascending: false })
+            query.order("nombre", { ascending: true })
         )
     }
 
@@ -81,7 +81,7 @@ export async function getEdificiosData(filters: { search?: string, id_administra
     // 3. 🛡️ Construcción de la Primera Barrera (Permissions Object)
     const permissions = {
         canCreateBuilding: user.rol === 'admin',
-        canEditBuilding: user.rol === 'admin' || user.rol === 'supervisor',
+        canEditBuilding: user.rol === 'admin',
         canManageDepartments: user.rol === 'admin' || user.rol === 'supervisor'
     }
 

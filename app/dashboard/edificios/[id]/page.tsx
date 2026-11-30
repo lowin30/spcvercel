@@ -8,59 +8,63 @@ import { formatDate, formatCuit, getEstadoEdificioColor } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { toast } from "@/components/ui/use-toast"
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import Link from "next/link"
-import { Building, MapPin, User, Calendar, ExternalLink, AlertTriangle, Loader2, ArrowLeft, Plus, Phone, Star, Pencil } from "lucide-react"
+import {
+  Building, MapPin, User, Calendar, ExternalLink, AlertTriangle, Loader2,
+  ArrowLeft, Plus, Phone, Star, Pencil, MessageCircle, Search, X
+} from "lucide-react"
 import { DepartamentosDialog } from "@/components/departamentos-dialog"
+import { UnifiedDeptContactForm } from "@/components/unified-dept-contact-form"
 
-interface EdificioPageProps {
-  params: {
-    id: string
-  }
-}
-
+// interfaces internas
 interface Telefono {
-  id: number;
-  departamento_id: number;
-  numero: string;
-  nombre_contacto: string;
-  es_principal: boolean;
-  relacion: string;
-  notas: string;
+  id: number
+  departamento_id: number
+  numero: string
+  nombre_contacto: string
+  es_principal: boolean
+  relacion: string
+  notas: string
 }
 
 interface Departamento {
-  id: number;
-  edificio_id: number;
-  codigo: string;
-  propietario: string;
-  notas: string;
-  telefonos?: Telefono[];
+  id: number
+  edificio_id: number
+  codigo: string
+  propietario: string
+  notas: string
+  telefonos?: Telefono[]
 }
 
 export default function EdificioPage() {
-  // Usar hook useParams para obtener el ID de la URL (evita warnings de Next.js)
-  const params = useParams();
-  const edificioId = params.id as string;
+  const params = useParams()
+  const edificioId = params.id as string
 
   const [edificio, setEdificio] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [departamentosDialogOpen, setDepartamentosDialogOpen] = useState(false)
+  const [deptoEditandoId, setDeptoEditandoId] = useState<number | null>(null)
+  const [busqueda, setBusqueda] = useState("")
+  const [agregandoContactoDeptoId, setAgregandoContactoDeptoId] = useState<number | null>(null)
   const router = useRouter()
 
-  // Función para cargar datos del edificio
+  // permisos derivados del jwt
+  const [permissions, setPermissions] = useState({ canEditBuilding: false, canManageDepartments: false })
+
   const cargarEdificio = async () => {
     try {
       setLoading(true)
       const supabase = createClient()
 
       if (!supabase) {
-        setError("No se pudo inicializar el cliente de Supabase")
+        setError("no se pudo inicializar el cliente de supabase")
         return
       }
 
-      // Verificar sesión de usuario
       const { data: { session } } = await supabase.auth.getSession()
 
       if (!session) {
@@ -68,7 +72,6 @@ export default function EdificioPage() {
         return
       }
 
-      // Consulta usando la vista optimizada para datos del edificio
       const { data: edificioData, error: edificioError } = await supabase
         .from("vista_edificios_completa")
         .select('*')
@@ -76,49 +79,44 @@ export default function EdificioPage() {
         .single()
 
       if (edificioError) {
-        console.error("Error cargando el edificio:", edificioError.message)
-        setError("No se pudo cargar el edificio. Por favor, intente nuevamente.")
+        console.error("error cargando el edificio:", edificioError.message)
+        setError("no se pudo cargar el edificio. por favor, intente nuevamente.")
         setLoading(false)
         return
       }
 
-      // Consulta separada para los departamentos
       const { data: departamentosData, error: departamentosError } = await supabase
         .from("departamentos")
         .select('id, codigo, propietario, notas, edificio_id')
         .eq("edificio_id", edificioId)
 
       if (departamentosError) {
-        console.error("Error cargando departamentos:", departamentosError.message)
+        console.error("error cargando departamentos:", departamentosError.message)
         toast({
-          title: "Advertencia",
-          description: "Se cargó el edificio pero hubo un problema al cargar los departamentos.",
+          title: "advertencia",
+          description: "se cargo el edificio pero hubo un problema al cargar los departamentos.",
           variant: "destructive"
         })
       }
 
-      // Cargar teléfonos para todos los departamentos
-      let departamentosConTelefonos = departamentosData || [];
+      let departamentosConTelefonos = departamentosData || []
 
       if (departamentosData && departamentosData.length > 0) {
-        // Obtener todos los IDs de departamentos
-        const idsDepartamentos = departamentosData.map((d: any) => d.id);
+        const idsDepartamentos = departamentosData.map((d: any) => d.id)
 
-        // Consultar todos los contactos de estos departamentos
         const { data: contactosData, error: contactosError } = await supabase
           .from("contactos")
           .select("*")
-          .in("departamento_id", idsDepartamentos);
+          .in("departamento_id", idsDepartamentos)
 
         if (contactosError) {
-          console.error("Error cargando contactos:", contactosError.message);
+          console.error("error cargando contactos:", contactosError.message)
           toast({
-            title: "Advertencia",
-            description: "Se cargaron los departamentos pero hubo un problema al cargar los contactos.",
+            title: "advertencia",
+            description: "se cargaron los departamentos pero hubo un problema al cargar los contactos.",
             variant: "destructive"
-          });
+          })
         } else {
-          // Asignar contactos a sus departamentos correspondientes
           departamentosConTelefonos = departamentosData.map((depto: any) => ({
             ...depto,
             telefonos: contactosData?.filter((c: any) => c.departamento_id === depto.id).map((c: any) => ({
@@ -130,95 +128,68 @@ export default function EdificioPage() {
               es_principal: c.es_principal,
               notas: c.notas
             })) || []
-          }));
+          }))
         }
       }
 
-      // Combinar los resultados
       const data = {
         ...edificioData,
         departamentos: departamentosConTelefonos
       }
 
       if (!data) {
-        setError("Edificio no encontrado")
+        setError("edificio no encontrado")
         setLoading(false)
         return
       }
 
       setEdificio(data)
       setLoading(false)
-    } catch (error) {
-      console.error("Error:", error)
-      setError("Ocurrió un error. Por favor, intente nuevamente.")
+    } catch (err) {
+      console.error("error:", err)
+      setError("ocurrio un error. por favor, intente nuevamente.")
       setLoading(false)
     }
   }
 
-  // Función para ordenar departamentos según reglas específicas
+  // ordenar deptos: porterias > pb > numericos
   const ordenarDepartamentos = (departamentos: any[]) => {
-    if (!departamentos) return [];
-
+    if (!departamentos) return []
     return [...departamentos].sort((a, b) => {
-      const codigoA = a.codigo.toLowerCase();
-      const codigoB = b.codigo.toLowerCase();
-
-      // Porterías primero
-      if (codigoA.startsWith('port') && !codigoB.startsWith('port')) return -1;
-      if (!codigoA.startsWith('port') && codigoB.startsWith('port')) return 1;
-
-      // Plantas bajas después de porterías
-      const esPBA = codigoA.startsWith('pb');
-      const esPBB = codigoB.startsWith('pb');
-      if (esPBA && !esPBB) return -1;
-      if (!esPBA && esPBB) return 1;
-      if (esPBA && esPBB) {
-        // Si ambos son PB, ordenar por la letra
-        return codigoA.localeCompare(codigoB);
-      }
-
-      // Extraer el número y la letra (si existe) de cada código
-      const matchA = codigoA.match(/^(\d+)([a-z]*)$/);
-      const matchB = codigoB.match(/^(\d+)([a-z]*)$/);
-
+      const codigoA = a.codigo.toLowerCase()
+      const codigoB = b.codigo.toLowerCase()
+      if (codigoA.startsWith('port') && !codigoB.startsWith('port')) return -1
+      if (!codigoA.startsWith('port') && codigoB.startsWith('port')) return 1
+      const esPBA = codigoA.startsWith('pb')
+      const esPBB = codigoB.startsWith('pb')
+      if (esPBA && !esPBB) return -1
+      if (!esPBA && esPBB) return 1
+      if (esPBA && esPBB) return codigoA.localeCompare(codigoB)
+      const matchA = codigoA.match(/^(\d+)([a-z]*)$/)
+      const matchB = codigoB.match(/^(\d+)([a-z]*)$/)
       if (matchA && matchB) {
-        const numA = parseInt(matchA[1]);
-        const numB = parseInt(matchB[1]);
-
-        // Si los números son diferentes, ordenar por número
-        if (numA !== numB) {
-          return numA - numB;
-        }
-
-        // Si los números son iguales, ordenar por letra
-        const letraA = matchA[2] || '';
-        const letraB = matchB[2] || '';
-        return letraA.localeCompare(letraB);
+        const numA = parseInt(matchA[1])
+        const numB = parseInt(matchB[1])
+        if (numA !== numB) return numA - numB
+        return (matchA[2] || '').localeCompare(matchB[2] || '')
       }
+      return codigoA.localeCompare(codigoB)
+    })
+  }
 
-      // Si no se puede aplicar lógica específica, usar orden alfabético
-      return codigoA.localeCompare(codigoB);
-    });
-  };
-
-  // Cargar edificio al iniciar
   useEffect(() => {
     cargarEdificio()
   }, [edificioId, router])
 
-  // Extraer Rol y construir permissions para UI conditional (Tercera Barrera)
-  const [permissions, setPermissions] = useState({ canEditBuilding: false, canManageDepartments: false })
   useEffect(() => {
     const fetchRole = async () => {
       const supabase = createClient()
       const { data: { session } } = await supabase.auth.getSession()
       if (session) {
-        const access_token = session.access_token
-        const payload = JSON.parse(atob(access_token.split('.')[1]))
-        // Priorizar app_metadata (Hook) y luego the old user_metadata. Si no hay ninguno, 'trabajador'.
+        const payload = JSON.parse(atob(session.access_token.split('.')[1]))
         const rol = payload.app_metadata?.rol || payload.user_metadata?.rol || 'trabajador'
         setPermissions({
-          canEditBuilding: rol === 'admin' || rol === 'supervisor',
+          canEditBuilding: rol === 'admin',
           canManageDepartments: rol === 'admin' || rol === 'supervisor'
         })
       }
@@ -226,15 +197,38 @@ export default function EdificioPage() {
     fetchRole()
   }, [])
 
-  // Renderizar estados de carga y error
+  // filtro client-side por codigo o propietario/contacto
+  const deptosFiltrados = (() => {
+    if (!edificio?.departamentos) return []
+    const ordenados = ordenarDepartamentos(edificio.departamentos)
+    if (!busqueda.trim()) return ordenados
+    const q = busqueda.toLowerCase().trim()
+    return ordenados.filter((d: any) => {
+      if (d.codigo?.toLowerCase().includes(q)) return true
+      if (d.propietario?.toLowerCase().includes(q)) return true
+      if (d.telefonos?.some((t: any) => t.nombre_contacto?.toLowerCase().includes(q))) return true
+      return false
+    })
+  })()
+
+  // abrir dialog de edicion de depto
+  const handleEditarDepartamento = (deptoId: number) => {
+    setDeptoEditandoId(deptoId)
+    setDepartamentosDialogOpen(true)
+  }
+
+  const handleDialogOpenChange = (open: boolean) => {
+    setDepartamentosDialogOpen(open)
+    if (!open) setDeptoEditandoId(null)
+  }
+
+  // estados de carga / error
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] p-4">
         <Loader2 className="h-12 w-12 text-primary mb-4 animate-spin" />
-        <h1 className="text-2xl font-bold mb-4">Cargando edificio</h1>
-        <p className="text-muted-foreground mb-6 text-center">
-          Espera un momento mientras cargamos la información...
-        </p>
+        <h1 className="text-2xl font-bold mb-4 text-zinc-900 dark:text-zinc-100">cargando edificio</h1>
+        <p className="text-muted-foreground mb-6 text-center">espera un momento...</p>
       </div>
     )
   }
@@ -243,10 +237,10 @@ export default function EdificioPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] p-4">
         <AlertTriangle className="h-12 w-12 text-yellow-500 mb-4" />
-        <h1 className="text-2xl font-bold mb-4">Error</h1>
+        <h1 className="text-2xl font-bold mb-4 text-zinc-900 dark:text-zinc-100">error</h1>
         <p className="text-muted-foreground mb-6 text-center">{error}</p>
         <Button asChild>
-          <Link href="/dashboard/edificios">Volver a edificios</Link>
+          <Link href="/dashboard/edificios">volver a edificios</Link>
         </Button>
       </div>
     )
@@ -255,12 +249,12 @@ export default function EdificioPage() {
   if (!edificio) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] p-4">
-        <h1 className="text-2xl font-bold mb-4">Edificio no encontrado</h1>
-        <p className="text-muted-foreground mb-6">El edificio que estás buscando no existe o ha sido eliminado.</p>
+        <h1 className="text-2xl font-bold mb-4 text-zinc-900 dark:text-zinc-100">edificio no encontrado</h1>
+        <p className="text-muted-foreground mb-6">el edificio que buscas no existe o fue eliminado.</p>
         <Button asChild>
           <Link href="/dashboard/edificios">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Volver a la lista de edificios
+            volver a la lista
           </Link>
         </Button>
       </div>
@@ -269,8 +263,9 @@ export default function EdificioPage() {
 
   return (
     <div className="container mx-auto p-3 sm:p-4">
+      {/* header */}
       <div className="flex justify-between items-center mb-4">
-        <h1 className="text-xl sm:text-2xl font-bold">{edificio.nombre}</h1>
+        <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100">{edificio.nombre}</h1>
         <div className="flex items-center gap-2">
           <Badge className={getEstadoEdificioColor(edificio.estado)}>
             {edificio.estado === "en_obra"
@@ -288,7 +283,7 @@ export default function EdificioPage() {
         </div>
       </div>
 
-      {/* banner de notas del edificio */}
+      {/* banner de notas */}
       {edificio.notas && (
         <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3 shadow-sm dark:shadow-none mb-4 animate-in fade-in zoom-in slide-in-from-top-4 duration-500">
           <div className="flex items-start gap-2">
@@ -307,26 +302,27 @@ export default function EdificioPage() {
         </div>
       )}
 
-      <Card className="mb-4">
+      {/* info general */}
+      <Card className="mb-4 bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800">
         <CardHeader className="p-4 pb-3">
-          <CardTitle className="text-base sm:text-lg">Información General</CardTitle>
+          <CardTitle className="text-base sm:text-lg text-zinc-900 dark:text-zinc-100">informacion general</CardTitle>
         </CardHeader>
         <CardContent className="p-4 pt-0 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex items-start gap-2">
               <MapPin className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
               <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">Dirección</p>
-                <p className="text-sm">{edificio.direccion}</p>
+                <p className="text-xs font-medium text-muted-foreground">direccion</p>
+                <p className="text-sm text-zinc-900 dark:text-zinc-100">{edificio.direccion}</p>
               </div>
             </div>
 
             <div className="flex items-start gap-2">
               <User className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
               <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">Administrador</p>
-                <p className="text-sm truncate">
-                  {edificio.nombre_administrador || "Sin administrador"}
+                <p className="text-xs font-medium text-muted-foreground">administrador</p>
+                <p className="text-sm truncate text-zinc-900 dark:text-zinc-100">
+                  {edificio.nombre_administrador || "sin administrador"}
                 </p>
               </div>
             </div>
@@ -336,7 +332,7 @@ export default function EdificioPage() {
                 <Building className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-muted-foreground">CUIT</p>
-                  <p className="text-sm font-mono">{formatCuit(edificio.cuit)}</p>
+                  <p className="text-sm font-mono text-zinc-900 dark:text-zinc-100">{formatCuit(edificio.cuit)}</p>
                 </div>
               </div>
             )}
@@ -344,14 +340,14 @@ export default function EdificioPage() {
             <div className="flex items-start gap-2">
               <Calendar className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
               <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">Creación</p>
-                <p className="text-sm">{formatDate(edificio.created_at)}</p>
+                <p className="text-xs font-medium text-muted-foreground">creacion</p>
+                <p className="text-sm text-zinc-900 dark:text-zinc-100">{formatDate(edificio.created_at)}</p>
               </div>
             </div>
           </div>
 
           {edificio.mapa_url && (
-            <div className="pt-2 border-t">
+            <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800">
               <a
                 href={edificio.mapa_url}
                 target="_blank"
@@ -359,105 +355,240 @@ export default function EdificioPage() {
                 className="flex items-center text-sm text-primary hover:underline"
               >
                 <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
-                Ver ubicación en mapa
+                ver ubicacion en mapa
               </a>
             </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Card para Departamentos */}
-      <Card className="mb-4">
-        <CardHeader className="p-4 pb-3 flex flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-base sm:text-lg">
-            Deptos ({edificio.departamentos?.length || 0})
+      {/* card de departamentos con accordion */}
+      <Card className="mb-4 bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800">
+        <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+          <CardTitle className="text-base sm:text-lg text-zinc-900 dark:text-zinc-100">
+            deptos ({edificio.departamentos?.length || 0})
           </CardTitle>
-          <Button
-            size="sm"
-            onClick={() => setDepartamentosDialogOpen(true)}
-            className="h-8 text-xs"
-            variant={permissions.canManageDepartments ? "default" : "outline"}
-          >
-            {permissions.canManageDepartments ? (
-              <>
-                <Plus className="h-3.5 w-3.5 mr-1" />
-                <span className="hidden sm:inline">Gestionar</span>
-                <span className="sm:hidden">Gestionar</span>
-              </>
-            ) : (
-              <>
-                <span className="hidden sm:inline">Ver Deptos</span>
-                <span className="sm:hidden">Ver Deptos</span>
-              </>
-            )}
-          </Button>
+          {permissions.canManageDepartments && (
+            <Button
+              size="sm"
+              onClick={() => setDepartamentosDialogOpen(true)}
+              className="h-8 text-xs gap-1"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>nuevo depto</span>
+            </Button>
+          )}
         </CardHeader>
 
+        {/* buscador */}
+        <div className="px-4 pb-2">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+            <Input
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="buscar por codigo o propietario..."
+              className="pl-8 h-8 text-xs bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100"
+            />
+            {busqueda && (
+              <button
+                onClick={() => setBusqueda("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-zinc-900 dark:hover:text-zinc-100"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
         <CardContent className="p-4 pt-0">
-          {edificio.departamentos && edificio.departamentos.length > 0 ? (
-            <div className="space-y-1.5">
-              {ordenarDepartamentos(edificio.departamentos).slice(0, 10).map((depto: any) => {
-                const tieneTelefonoPrincipal = depto.telefonos?.some((tel: any) => tel.es_principal);
-                const cantidadTelefonos = depto.telefonos?.length || 0;
+          {deptosFiltrados.length > 0 ? (
+            <Accordion type="multiple" className="space-y-1">
+              {deptosFiltrados.map((depto: any) => {
+                const telPrincipal = depto.telefonos?.find((t: any) => t.es_principal)
+                const tieneTelPrincipal = !!telPrincipal
+                const cantContactos = depto.telefonos?.length || 0
 
                 return (
-                  <div
+                  <AccordionItem
                     key={depto.id}
-                    className="flex items-center justify-between p-2 sm:p-2.5 border border-border rounded-md hover:bg-muted/50 dark:hover:bg-muted/30 transition-colors"
+                    value={String(depto.id)}
+                    className="border border-zinc-200 dark:border-zinc-800 rounded-md overflow-hidden"
                   >
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-medium text-sm">{depto.codigo}</span>
-                      {tieneTelefonoPrincipal && (
-                        <Badge className="bg-green-500 text-[10px] h-5 px-1.5">
-                          <Star className="h-2.5 w-2.5 mr-0.5" /> Principal
-                        </Badge>
+                    <AccordionTrigger className="px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900 hover:no-underline [&>svg]:ml-2 [&>svg]:flex-shrink-0">
+                      <div className="flex flex-1 items-center gap-2 min-w-0 text-left">
+                        {/* codigo */}
+                        <span className="font-bold text-sm text-zinc-900 dark:text-zinc-100 flex-shrink-0">
+                          {depto.codigo}
+                        </span>
+
+                        {/* propietario truncado */}
+                        <span className="text-xs text-muted-foreground truncate max-w-[100px] sm:max-w-[180px]">
+                          {depto.propietario || "sin propietario"}
+                        </span>
+
+                        {/* badges */}
+                        <div className="flex items-center gap-1 flex-shrink-0 ml-auto mr-2">
+                          {tieneTelPrincipal && (
+                            <Badge className="bg-green-500 text-white text-[10px] h-5 px-1.5 gap-0.5">
+                              <Star className="h-2.5 w-2.5" />
+                              principal
+                            </Badge>
+                          )}
+                          {cantContactos > 0 && (
+                            <Badge variant="outline" className="text-[10px] h-5 px-1.5 gap-0.5 border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300">
+                              <Phone className="h-2.5 w-2.5" />
+                              {cantContactos}
+                            </Badge>
+                          )}
+
+                          {/* acciones rapidas: solo si tiene tel principal */}
+                          {tieneTelPrincipal && (
+                            <>
+                              <a
+                                href={`tel:${cleanPhoneNumber(telPrincipal.numero)}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center justify-center h-6 w-6 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
+                              >
+                                <Phone className="h-3 w-3" />
+                              </a>
+                              <a
+                                href={`https://wa.me/${cleanPhoneNumber(telPrincipal.numero)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center justify-center h-6 w-6 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-green-600 dark:text-green-400"
+                              >
+                                <MessageCircle className="h-3 w-3" />
+                              </a>
+                            </>
+                          )}
+
+                          {/* boton editar depto */}
+                          {permissions.canManageDepartments && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleEditarDepartamento(depto.id)
+                              }}
+                              className="inline-flex items-center justify-center h-6 w-6 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </AccordionTrigger>
+
+                    <AccordionContent className="px-3 pb-3 pt-1 bg-zinc-50 dark:bg-zinc-900/50">
+                      {/* lista de contactos */}
+                      {depto.telefonos && depto.telefonos.length > 0 ? (
+                        <div className="space-y-1.5 mb-2">
+                          {depto.telefonos.map((c: any) => (
+                            <div
+                              key={c.id}
+                              className="flex items-center justify-between gap-2 p-2 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950"
+                            >
+                              <div className="flex flex-col min-w-0">
+                                <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                                  {c.nombre_contacto || "sin nombre"}
+                                </span>
+                                <span className="text-[10px] text-muted-foreground">
+                                  {c.relacion || "contacto"} · {c.numero}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1 flex-shrink-0">
+                                {c.numero && (
+                                  <>
+                                    <a
+                                      href={`tel:${cleanPhoneNumber(c.numero)}`}
+                                      className="inline-flex items-center justify-center h-6 w-6 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
+                                    >
+                                      <Phone className="h-3 w-3" />
+                                    </a>
+                                    <a
+                                      href={`https://wa.me/${cleanPhoneNumber(c.numero)}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center justify-center h-6 w-6 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-green-600 dark:text-green-400"
+                                    >
+                                      <MessageCircle className="h-3 w-3" />
+                                    </a>
+                                  </>
+                                )}
+                                <Link href={`/dashboard/contactos/${c.id}/editar`}>
+                                  <button className="inline-flex items-center justify-center h-6 w-6 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                                    <Pencil className="h-3 w-3" />
+                                  </button>
+                                </Link>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-muted-foreground mb-2 py-1">sin contactos</p>
                       )}
-                      {cantidadTelefonos > 0 && (
-                        <Badge variant="outline" className="text-[10px] h-5 px-1.5">
-                          <Phone className="h-2.5 w-2.5 mr-0.5" /> {cantidadTelefonos}
-                        </Badge>
+
+                      {/* form inline para agregar contacto */}
+                      {agregandoContactoDeptoId === depto.id ? (
+                        <div className="mt-2 p-2 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+                          <UnifiedDeptContactForm
+                            edificioId={edificio.id}
+                            departamentoId={depto.id}
+                            onSuccess={() => {
+                              setAgregandoContactoDeptoId(null)
+                              cargarEdificio()
+                            }}
+                            onCancel={() => setAgregandoContactoDeptoId(null)}
+                          />
+                        </div>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs gap-1 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300"
+                          onClick={() => setAgregandoContactoDeptoId(depto.id)}
+                        >
+                          <Plus className="h-3 w-3" />
+                          agregar contacto
+                        </Button>
                       )}
-                    </div>
-                    <div className="text-xs text-muted-foreground truncate max-w-[120px] sm:max-w-[200px]">
-                      {depto.propietario || "Sin propietario"}
-                    </div>
-                  </div>
-                );
+                    </AccordionContent>
+                  </AccordionItem>
+                )
               })}
-              {edificio.departamentos.length > 10 && (
-                <p className="text-[10px] sm:text-xs text-muted-foreground text-center pt-1">
-                  ... y {edificio.departamentos.length - 10} más
-                </p>
-              )}
-            </div>
+            </Accordion>
           ) : (
             <div className="text-center py-6">
               <Building className="h-10 w-10 mx-auto mb-2 text-muted-foreground opacity-50" />
               <p className="text-xs text-muted-foreground mb-1">
-                No hay departamentos
+                {busqueda ? "sin resultados para la busqueda" : "no hay departamentos"}
               </p>
-              <p className="text-[10px] text-muted-foreground">
-                Haz clic en &quot;Gestionar&quot;
-              </p>
+              {!busqueda && (
+                <p className="text-[10px] text-muted-foreground">
+                  usa el boton &quot;nuevo depto&quot; para agregar
+                </p>
+              )}
             </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Diálogo completo de Departamentos */}
+      {/* dialog de departamentos (creacion y edicion) */}
       <DepartamentosDialog
         edificioId={edificio.id}
         edificioNombre={edificio.nombre}
         open={departamentosDialogOpen}
-        onOpenChange={setDepartamentosDialogOpen}
+        onOpenChange={handleDialogOpenChange}
         onDepartamentosUpdated={cargarEdificio}
         readonly={!permissions.canManageDepartments}
       />
 
+      {/* boton volver */}
       <div className="flex flex-col sm:flex-row justify-end gap-2 sm:gap-3">
         <Link href="/dashboard/edificios">
           <Button variant="secondary" size="sm" className="w-full sm:w-auto">
-            Volver a lista
+            volver a lista
           </Button>
         </Link>
       </div>
