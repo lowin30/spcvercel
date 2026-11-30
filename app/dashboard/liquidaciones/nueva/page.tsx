@@ -25,7 +25,7 @@ export default async function NuevaLiquidacionPage() {
   const candidates = await getCandidateTasks(user.id, user.rol)
 
   // 4. Fetch de datos auxiliares (Solo para Admin)
-  let supervisores: { id: string; email: string }[] = []
+  let supervisores: { id: string; email: string; nombre?: string }[] = []
   if (user.rol === 'admin') {
     supervisores = await getSupervisores() || []
   }

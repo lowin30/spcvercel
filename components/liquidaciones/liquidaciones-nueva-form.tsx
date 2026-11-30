@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { createClient } from '@/lib/supabase-client'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,7 +21,7 @@ import { DesgloseGastosReales } from '@/components/desglose-gastos-reales'
 interface LiquidacionesNuevaFormProps {
     initialCandidates: CandidateTaskDTO[]
     userRole: string
-    supervisores: { id: string; email: string }[]
+    supervisores: { id: string; email: string; nombre?: string }[]
     currentUserId: string
 }
 
@@ -49,6 +49,7 @@ const MontoFormateado = ({ valor }: { valor: number }) => {
 export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisores, currentUserId }: LiquidacionesNuevaFormProps) {
     const supabase = createClient()
     const router = useRouter()
+    const searchParams = useSearchParams()
 
     const [loading, setLoading] = useState(false)
     const [isSubmitting, setIsSubmitting] = useState(false)
@@ -62,7 +63,8 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
 
     // Estados de filtros (Visuales sobre data segura)
     const [filtroSupervisor, setFiltroSupervisor] = useState(true) // Solo con supervisor por defecto
-    const [supervisorEmail, setSupervisorEmail] = useState<string | '_todos_' | ''>('_todos_')
+    const initialSupervisor = searchParams.get('supervisor') || '_todos_'
+    const [supervisorEmail, setSupervisorEmail] = useState<string | '_todos_' | ''>(initialSupervisor)
     const [busquedaTexto, setBusquedaTexto] = useState("")
     
     // --- NUEVOS ESTADOS PARA MODO MASIVO (v92.10) ---
@@ -403,12 +405,14 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
                                 <div>
                                     <Select value={supervisorEmail || '_todos_'} onValueChange={(v) => setSupervisorEmail(v)}>
                                         <SelectTrigger className="w-full">
-                                            <SelectValue placeholder="Todos los supervisores" />
+                                            <SelectValue placeholder="todos los supervisores" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="_todos_">Todos los supervisores</SelectItem>
+                                            <SelectItem value="_todos_">todos los supervisores</SelectItem>
                                             {supervisores.map(s => (
-                                                <SelectItem key={s.id} value={s.email}>{s.email}</SelectItem>
+                                                <SelectItem key={s.id} value={s.email}>
+                                                    {s.nombre ? `${s.nombre} (${s.email})` : s.email}
+                                                </SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>
@@ -527,9 +531,9 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
                                                     </Badge>
                                                 </div>
                                                 <div className="text-xs text-muted-foreground flex flex-col sm:flex-row sm:gap-3">
-                                                    <span>Base: ${p.total?.toLocaleString() || 'N/A'}</span>
+                                                    <span>Base: ${p.total?.toLocaleString('es-AR') || 'N/A'}</span>
                                                     <span className="hidden sm:inline">•</span>
-                                                    <span>Supervisor: {p.email_supervisor || 'Sin asignar'}</span>
+                                                    <span>Supervisor: {p.nombre_supervisor ? `${p.nombre_supervisor} (${p.email_supervisor})` : (p.email_supervisor || 'Sin asignar')}</span>
                                                 </div>
                                             </div>
                                         </SelectItem>
@@ -594,8 +598,10 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
                                         <Input
                                             id="ajuste-admin"
                                             type="number"
+                                            step="1"
+                                            min="0"
                                             value={ajusteAdmin.toString()}
-                                            onChange={(e) => setAjusteAdmin(Number(e.target.value) || 0)}
+                                            onChange={(e) => setAjusteAdmin(Math.round(Number(e.target.value)) || 0)}
                                             className="w-full"
                                             placeholder="0"
                                             disabled={isSubmitting}

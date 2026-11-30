@@ -9,6 +9,7 @@ export interface CandidateTaskDTO {
     titulo_tarea: string
     id_supervisor: string | null
     email_supervisor: string | null
+    nombre_supervisor?: string | null
     finalizada: boolean
     es_propietario: boolean
 }
@@ -82,11 +83,11 @@ export async function getCandidateTasks(userId: string, role: string): Promise<C
     }
 
     // 4. Enriquecer con Supervisor
-    let mapSupervisor = new Map<number, { id: string, email: string }>()
+    let mapSupervisor = new Map<number, { id: string, email: string, nombre?: string | null, es_propietario: boolean }>()
     if (taskIds.length > 0) {
         const { data: relSup } = await supabase
             .from('supervisores_tareas')
-            .select('id_tarea, id_supervisor, usuarios!inner(email, es_propietario)')
+            .select('id_tarea, id_supervisor, usuarios!inner(email, nombre, es_propietario)')
             .in('id_tarea', taskIds)
 
         if (relSup) {
@@ -95,6 +96,7 @@ export async function getCandidateTasks(userId: string, role: string): Promise<C
                     mapSupervisor.set(r.id_tarea, {
                         id: r.id_supervisor,
                         email: r.usuarios?.email || 'N/A',
+                        nombre: r.usuarios?.nombre || null,
                         es_propietario: r.usuarios?.es_propietario || false
                     })
                 }
@@ -134,6 +136,7 @@ export async function getCandidateTasks(userId: string, role: string): Promise<C
             finalizada: p.tareas?.finalizada,
             id_supervisor: sup?.id || null,
             email_supervisor: sup?.email || null,
+            nombre_supervisor: sup?.nombre || null,
             es_propietario: sup?.es_propietario || false
         })
     }
@@ -145,9 +148,9 @@ export async function getSupervisores() {
     const supabase = await createServerClient()
     const { data, error } = await supabase
         .from('usuarios')
-        .select('id, email')
+        .select('id, email, nombre')
         .eq('rol', 'supervisor')
-        .order('email')
+        .order('nombre', { ascending: true })
 
     if (error) return []
     return data

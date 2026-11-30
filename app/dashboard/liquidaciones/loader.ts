@@ -16,6 +16,7 @@ export interface LiquidacionDTO {
     pagada: boolean
     fecha_pago?: string | null
     email_supervisor?: string
+    nombre_supervisor?: string
     email_admin?: string
     code_factura?: string
     id_usuario_supervisor?: string
@@ -29,12 +30,16 @@ export interface LiquidacionDTO {
 export interface CuentaCorrienteDTO {
     usuario_id: string
     email_supervisor: string
+    nombre_supervisor?: string
     total_adelantos_pendientes: number
     detalle_adelantos_json: Array<{
         id: string
         fecha: string
         monto: number
         descripcion: string
+        usuario_id?: string
+        email_supervisor?: string
+        nombre_supervisor?: string
     }>
 }
 
@@ -63,6 +68,7 @@ export async function getLiquidaciones(
                 gastos_reales,
                 total_supervisor,
                 email_supervisor,
+                nombre_supervisor,
                 email_admin,
                 id_usuario_supervisor,
                 detalle_gastos_json
@@ -186,7 +192,17 @@ export async function getCuentaCorriente(emailFromUrl?: string): Promise<CuentaC
     if (rol !== 'admin' || !data || data.length === 0) return null
 
     const total = data.reduce((acc, curr) => acc + (curr.total_adelantos_pendientes || 0), 0)
-    const items = data.flatMap(curr => curr.detalle_adelantos_json || [])
+    const items = data.flatMap(curr => 
+        (curr.detalle_adelantos_json || []).map((a: any) => ({
+            ...a,
+            usuario_id: curr.usuario_id,
+            email_supervisor: curr.email_supervisor,
+            nombre_supervisor: curr.nombre_supervisor || curr.email_supervisor
+        }))
+    )
+
+    // Ordenar de mas nuevo a mas antiguo (fecha DESC)
+    items.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())
 
     return {
         usuario_id: '_global_',
@@ -200,9 +216,9 @@ export async function getSupervisores() {
     const supabase = await createServerClient()
     const { data, error } = await supabase
         .from('usuarios')
-        .select('id, email')
+        .select('id, email, nombre')
         .eq('rol', 'supervisor')
-        .order('email')
+        .order('nombre', { ascending: true })
 
     if (error) {
         console.error("Error fetching supervisores:", error)

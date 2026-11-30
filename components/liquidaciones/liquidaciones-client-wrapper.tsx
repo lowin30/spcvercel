@@ -26,7 +26,7 @@ interface LiquidacionesClientWrapperProps {
     initialLiquidaciones: LiquidacionDTO[]
     initialCuentaCorriente: CuentaCorrienteDTO | null
     userRole: string
-    supervisores?: { id: string; email: string }[]
+    supervisores?: { id: string; email: string; nombre?: string }[]
 }
 
 export function LiquidacionesClientWrapper({
@@ -51,6 +51,8 @@ export function LiquidacionesClientWrapper({
     // Filtros desde URL (Next.js 15 Server-First)
     const supervisorEmail = searchParams.get('supervisor') || '_todos_'
     const estado = searchParams.get('estado') || 'no_pagadas'
+
+    const activeSupervisor = supervisores.find(s => s.email === supervisorEmail)
 
     const supabase = createClient()
 
@@ -217,6 +219,27 @@ export function LiquidacionesClientWrapper({
         const adelantosIds = selectedIds.filter(id => typeof id === 'string') as string[]
         
         if (seleccionadasSoloIds.length === 0) return
+
+        // Regla estricta: liquidar y pagar a un solo supervisor a la vez
+        const supsEnLiqs = Array.from(new Set(
+            liquidaciones
+                .filter(l => seleccionadasSoloIds.includes(l.id))
+                .map(l => l.email_supervisor || l.id_usuario_supervisor)
+                .filter(Boolean)
+        ))
+
+        const supsEnAds = Array.from(new Set(
+            (initialCuentaCorriente?.detalle_adelantos_json || [])
+                .filter(a => adelantosIds.includes(a.id))
+                .map(a => a.email_supervisor || a.usuario_id)
+                .filter(Boolean)
+        ))
+
+        const totalSups = new Set([...supsEnLiqs, ...supsEnAds])
+        if (totalSups.size > 1) {
+            toast.error("debes pagar a un solo supervisor a la vez. no se pueden mezclar supervisores.")
+            return
+        }
         
         const mensaje = adelantosIds.length > 0
             ? `confirmar pago neto de ${formatCurrency(totalSeleccionadoNeto)}?\n(bruto: ${formatCurrency(totals.bruto)} - adelantos saldados: ${formatCurrency(totalAdelantosADeducir)})`
@@ -238,7 +261,7 @@ export function LiquidacionesClientWrapper({
             const count = result?.cantidad_actualizadas || 0
             const tot = Number(result?.total_pagado || 0)
 
-            toast.success('pago masivo completado', { description: `actualizadas: ${count} — total pagado: ${formatCurrency(tot)}` })
+            toast.success('pago completado', { description: `actualizadas: ${count} — total pagado: ${formatCurrency(tot)}` })
 
             // Generar PDF
             try {
@@ -275,8 +298,17 @@ export function LiquidacionesClientWrapper({
                 const url = URL.createObjectURL(blob)
                 const a = document.createElement('a')
                 a.href = url
-                const supervisorUser = supEmail ? supEmail.split('@')[0] : 'general'
-                a.download = `liquidaciones_${supervisorUser}_${new Date().toISOString().split('T')[0]}.pdf`
+
+                // Nombre descriptivo con supervisor real y timestamp para evitar (1)
+                const supObj = supervisores.find(s => s.email === supEmail)
+                const firstLiq = liquidaciones.find(l => selectedIds.includes(l.id))
+                const rawName = supObj?.nombre || firstLiq?.nombre_supervisor || (supEmail ? supEmail.split('@')[0] : 'supervisor')
+                const cleanName = rawName.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '')
+                const now = new Date()
+                const fechaStr = now.toLocaleDateString("sv-SE")
+                const horaStr = `${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}`
+
+                a.download = `liquidacion_${cleanName}_${fechaStr}_${horaStr}.pdf`
                 a.click()
                 URL.revokeObjectURL(url)
 
@@ -309,14 +341,15 @@ export function LiquidacionesClientWrapper({
                     {userRole === 'admin' && (
                         <Dialog open={isAdelantoOpen} onOpenChange={setIsAdelantoOpen}>
                             <DialogTrigger asChild>
-                                <Button variant="outline" className="bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 rounded-2xl">
+                                <Button variant="outline" className="bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 rounded-2xl font-bold">
                                     <Landmark className="mr-2 h-4 w-4" />
-                                    configurar adelanto
+                                    + anotar adelanto
                                 </Button>
                             </DialogTrigger>
                             <DialogContent className="p-0 bg-transparent border-none sm:max-w-md">
                                 <AdelantoTool 
                                     supervisores={supervisores} 
+                                    defaultSupervisorId={activeSupervisor?.id}
                                     onClose={() => {
                                         setIsAdelantoOpen(false)
                                         router.refresh()
@@ -328,14 +361,48 @@ export function LiquidacionesClientWrapper({
 
                     {userRole === 'admin' && (
                         <Button asChild className="bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-white rounded-2xl font-black">
-                            <Link href="/dashboard/liquidaciones/nueva">
+                            <Link href={supervisorEmail && supervisorEmail !== '_todos_' ? `/dashboard/liquidaciones/nueva?supervisor=${encodeURIComponent(supervisorEmail)}` : "/dashboard/liquidaciones/nueva"}>
                                 <PlusCircle className="mr-2 h-4 w-4" />
-                                nueva liquidacion
+                                + nueva liquidacion
                             </Link>
                         </Button>
                     )}
                 </div>
             </div>
+
+            {/* Accesos Rapidos por Supervisor (Platinum Pills) */}
+            {userRole === 'admin' && supervisores.length > 0 && (
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 no-scrollbar">
+                    <span className="text-[10px] font-black uppercase text-zinc-400 shrink-0">supervisor:</span>
+                    <button
+                        onClick={() => updateFilters('supervisor', '_todos_')}
+                        className={`px-3 py-1 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                            supervisorEmail === '_todos_'
+                                ? 'bg-zinc-950 text-white dark:bg-zinc-100 dark:text-zinc-950 shadow-sm ring-1 ring-zinc-800 dark:ring-zinc-200'
+                                : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800'
+                        }`}
+                    >
+                        todos
+                    </button>
+                    {supervisores.map(s => {
+                        const isSelected = supervisorEmail === s.email
+                        const label = s.nombre || s.email.split('@')[0]
+                        return (
+                            <button
+                                key={s.id}
+                                onClick={() => updateFilters('supervisor', s.email)}
+                                className={`px-3 py-1 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                                    isSelected
+                                        ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-zinc-950 shadow-sm ring-1 ring-emerald-600'
+                                        : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800'
+                                }`}
+                            >
+                                {label}
+                            </button>
+                        )
+                    })}
+                </div>
+            )}
 
             {/* Buscador Fuzzy Platinum */}
             <div className="space-y-3">
@@ -370,7 +437,9 @@ export function LiquidacionesClientWrapper({
                                 <SelectContent className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
                                     <SelectItem value="_todos_">todos los supervisores</SelectItem>
                                     {supervisores.map(s => (
-                                        <SelectItem key={s.id} value={s.email}>{s.email}</SelectItem>
+                                        <SelectItem key={s.id} value={s.email}>
+                                            {s.nombre ? `${s.nombre} (${s.email})` : s.email}
+                                        </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
@@ -539,7 +608,7 @@ export function LiquidacionesClientWrapper({
                                                                     className="h-4 w-4 rounded-md border-rose-300 dark:border-rose-700 data-[state=checked]:bg-rose-600 data-[state=checked]:border-rose-600"
                                                                 />
                                                                 
-                                                                {isEditing ? (
+                                                                 {isEditing ? (
                                                                     <div className="flex-1 flex items-center gap-2">
                                                                         <Input 
                                                                             value={editValues?.descripcion}
@@ -549,8 +618,10 @@ export function LiquidacionesClientWrapper({
                                                                         />
                                                                         <Input 
                                                                             type="number"
+                                                                            step="1"
+                                                                            min="1"
                                                                             value={editValues?.monto}
-                                                                            onChange={(e) => setEditValues(prev => prev ? { ...prev, monto: Number(e.target.value) } : null)}
+                                                                            onChange={(e) => setEditValues(prev => prev ? { ...prev, monto: Math.round(Number(e.target.value)) } : null)}
                                                                             className="h-8 w-24 text-[11px] bg-white dark:bg-zinc-900 border-rose-200 dark:border-rose-800"
                                                                         />
                                                                         <Button 
@@ -575,13 +646,20 @@ export function LiquidacionesClientWrapper({
                                                                     <>
                                                                         <div className="flex-1 flex items-center justify-between min-w-0">
                                                                             <div className="flex flex-col min-w-0">
-                                                                                <span className="text-rose-950 dark:text-rose-200 font-bold truncate">{a.descripcion}</span>
+                                                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                                                    <span className="text-rose-950 dark:text-rose-200 font-bold truncate">{a.descripcion}</span>
+                                                                                    {a.nombre_supervisor && (
+                                                                                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200">
+                                                                                            {a.nombre_supervisor}
+                                                                                        </span>
+                                                                                    )}
+                                                                                </div>
                                                                                 <span className="text-rose-600/60 dark:text-rose-500/50 text-[9px] uppercase font-black">{formatDate(a.fecha)}</span>
                                                                             </div>
-                                                                            <span className="text-rose-600 dark:text-rose-400 font-black ml-2">{formatCurrency(a.monto)}</span>
+                                                                            <span className="text-rose-600 dark:text-rose-400 font-black ml-2 shrink-0">{formatCurrency(a.monto)}</span>
                                                                         </div>
                                                                         
-                                                                        <div className="flex items-center gap-1 opacity-0 group-hover/item:opacity-100 transition-opacity">
+                                                                        <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover/item:opacity-100 transition-opacity">
                                                                             <Button 
                                                                                 size="icon" 
                                                                                 variant="ghost" 
@@ -652,6 +730,12 @@ export function LiquidacionesClientWrapper({
                                                             <>
                                                                 <span className="text-zinc-300 dark:text-zinc-700">·</span>
                                                                 <span className="text-[10px] font-black text-zinc-400 uppercase tracking-tighter">{liq.code_factura}</span>
+                                                            </>
+                                                        )}
+                                                        {userRole === 'admin' && liq.nombre_supervisor && (
+                                                            <>
+                                                                <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                                                                <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">{liq.nombre_supervisor}</span>
                                                             </>
                                                         )}
                                                         <span className="text-zinc-300 dark:text-zinc-700">·</span>

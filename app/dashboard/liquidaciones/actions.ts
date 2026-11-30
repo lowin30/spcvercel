@@ -82,15 +82,18 @@ export async function createAdelantoAction(formData: FormData): Promise<CreateLi
     const supabase = await createServerClient()
     const rawData = Object.fromEntries(formData.entries())
 
+    const rawMonto = Number(rawData.monto)
+    const montoEntero = Math.round(rawMonto)
+
     const payload = {
         usuario_id: rawData.usuario_id as string,
-        monto: Number(rawData.monto),
-        descripcion: rawData.descripcion as string,
+        monto: montoEntero,
+        descripcion: (rawData.descripcion as string) || '',
         fecha: (rawData.fecha as string) || new Date().toLocaleDateString("sv-SE")
     }
 
-    if (!payload.usuario_id || !payload.monto) {
-        return { success: false, message: "usuario y monto son obligatorios" }
+    if (!payload.usuario_id || isNaN(payload.monto) || payload.monto <= 0) {
+        return { success: false, message: "usuario y monto valido son obligatorios" }
     }
 
     try {
@@ -143,9 +146,17 @@ export async function updateAdelantoAction(id: string, data: { monto?: number, d
     const supabase = await createServerClient()
 
     try {
+        const updatePayload: any = {}
+        if (data.monto !== undefined) {
+            updatePayload.monto = Math.round(Number(data.monto))
+        }
+        if (data.descripcion !== undefined) {
+            updatePayload.descripcion = data.descripcion
+        }
+
         const { error } = await supabase
             .from('adelantos')
-            .update(data)
+            .update(updatePayload)
             .eq('id', id)
 
         if (error) throw error

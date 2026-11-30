@@ -13,11 +13,12 @@ import { toast } from "sonner"
 import { Landmark, Loader2, X, Calendar as CalendarIcon, DollarSign, FileText, User } from "lucide-react"
 
 interface AdelantoToolProps {
-    supervisores: { id: string; email: string }[]
+    supervisores: { id: string; email: string; nombre?: string }[]
+    defaultSupervisorId?: string
     onClose?: () => void
 }
 
-export function AdelantoTool({ supervisores, onClose }: AdelantoToolProps) {
+export function AdelantoTool({ supervisores, defaultSupervisorId, onClose }: AdelantoToolProps) {
     const router = useRouter()
     const [loading, setLoading] = useState(false)
 
@@ -50,7 +51,7 @@ export function AdelantoTool({ supervisores, onClose }: AdelantoToolProps) {
                     <div className="flex items-center justify-between">
                         <CardTitle className="text-xl font-black flex items-center gap-2 text-zinc-950 dark:text-zinc-100">
                             <Landmark className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                            gestion de <span className="text-emerald-600 dark:text-emerald-500 italic">capital</span>
+                            anotar <span className="text-emerald-600 dark:text-emerald-500 italic">adelanto</span>
                         </CardTitle>
                         {onClose && (
                             <Button variant="ghost" size="icon" onClick={onClose} className="text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 h-8 w-8 rounded-full">
@@ -65,14 +66,14 @@ export function AdelantoTool({ supervisores, onClose }: AdelantoToolProps) {
                             <Label htmlFor="usuario_id" className="text-xs font-bold uppercase tracking-widest text-zinc-500 flex items-center gap-2">
                                 <User className="h-3 w-3" /> supervisor
                             </Label>
-                            <Select name="usuario_id" required>
+                            <Select name="usuario_id" defaultValue={defaultSupervisorId} required>
                                 <SelectTrigger className="bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-200 h-11 rounded-xl focus:ring-emerald-500/20">
                                     <SelectValue placeholder="seleccionar supervisor..." />
                                 </SelectTrigger>
                                 <SelectContent className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-200">
                                     {supervisores.map((s) => (
                                         <SelectItem key={s.id} value={s.id}>
-                                            {s.email}
+                                            {s.nombre ? `${s.nombre} (${s.email})` : s.email}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
@@ -88,8 +89,9 @@ export function AdelantoTool({ supervisores, onClose }: AdelantoToolProps) {
                                     id="monto"
                                     name="monto"
                                     type="number"
-                                    step="0.01"
-                                    placeholder="0.00"
+                                    step="1"
+                                    min="1"
+                                    placeholder="ej: 200000"
                                     required
                                     className="bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-950 dark:text-zinc-100 h-11 rounded-xl focus:ring-emerald-500/20"
                                 />
@@ -130,7 +132,7 @@ export function AdelantoTool({ supervisores, onClose }: AdelantoToolProps) {
                             {loading ? (
                                 <Loader2 className="h-5 w-5 animate-spin" />
                             ) : (
-                                "registrar adelanto"
+                                "guardar adelanto"
                             )}
                         </Button>
                     </form>
