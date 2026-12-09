@@ -23,6 +23,7 @@ import { toast } from "sonner"
 import { saveVisitasTareaAction, addVisitasTareaAction, VisitaItem } from "@/app/dashboard/tareas/visitas-actions"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
+import { filterUsuariosParaVisitas, isSystemUser } from "@/lib/usuarios-utils"
 
 export interface UsuarioSimple {
     id: string
@@ -137,19 +138,19 @@ export default function QuickTaskPlanner({
         }
     }
 
-    // Unificar usuarios disponibles: priorizar cuadrilla de la tarea, luego el resto (trabajadores/supervisores/admin)
+    // Unificar usuarios disponibles: priorizar cuadrilla de la tarea, luego el resto (trabajadores activos/supervisores/admin reales)
     const listaPersonas = useMemo(() => {
         const cuadrilla = activeTaskObj?.trabajadores || trabajadoresAsignados || []
         const seen = new Set<string>()
         const merged: Array<UsuarioSimple & { esCuadrilla?: boolean }> = []
 
         cuadrilla.forEach(u => {
-            if (u?.id && !seen.has(u.id)) {
+            if (u?.id && !seen.has(u.id) && !isSystemUser(u)) {
                 seen.add(u.id)
                 merged.push({ ...u, esCuadrilla: true })
             }
         })
-        usuariosDisponibles.forEach(u => {
+        filterUsuariosParaVisitas(usuariosDisponibles).forEach(u => {
             if (u?.id && !seen.has(u.id)) {
                 seen.add(u.id)
                 merged.push({ ...u, esCuadrilla: false })

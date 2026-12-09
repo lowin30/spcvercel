@@ -7,6 +7,7 @@ import { sanitizeText } from "@/lib/utils"
 import { revalidatePath } from "next/cache"
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { VISION_MODEL, VISION_PROMPT } from "@/lib/ai/config";
+import { SYSTEM_USER_ID } from "@/lib/usuarios-utils";
 
 // Credenciales Cloudinary (Server-Side)
 const CLOUD_NAME = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
@@ -177,6 +178,14 @@ export async function registrarGastoAction(gastoData: any) {
 
         const esManoDeObra = tipoGastoFinal === "mano_de_obra"
         const beneficiarioId = esManoDeObra && gastoData.beneficiario_id ? String(gastoData.beneficiario_id) : null
+        if (esManoDeObra && beneficiarioId) {
+            if (beneficiarioId === SYSTEM_USER_ID) {
+                throw new Error("usuario de sistema no valido como ayudante")
+            }
+            if (user.rol === 'supervisor' && beneficiarioId === userId) {
+                throw new Error("un supervisor no puede asignarse a si mismo como ayudante en un gasto")
+            }
+        }
         const beneficiarioNombre = esManoDeObra && gastoData.beneficiario_nombre
             ? cleanGastoText(String(gastoData.beneficiario_nombre))
             : null

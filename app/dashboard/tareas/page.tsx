@@ -28,6 +28,7 @@ import {
   getTareasCounts
 } from "@/app/dashboard/tareas/loader"
 import { supabaseAdmin } from "@/lib/supabase-admin" // Direct fetch for catalogs or new loader function?
+import { fetchUsuariosParaSelectores } from "@/lib/usuarios-server"
 // Let's use direct admin fetch here for brevity or better, a dedicated loader function
 // getCatalogsForWizard returns { administradores, supervisores, trabajadores }. Missing Edificios linked to Admin.
 
@@ -37,7 +38,7 @@ async function getFiltersCatalogs() {
     supabaseAdmin.from('vista_edificios_completa').select('id, nombre, id_administrador').order('nombre'),
     supabaseAdmin.from('usuarios').select('id, email, nombre, code').eq('rol', 'supervisor'),
     supabaseAdmin.from('estados_tareas').select('id, nombre, codigo').order('orden'),
-    supabaseAdmin.from('usuarios').select('id, email, nombre, rol, color_perfil').in('rol', ['trabajador', 'supervisor', 'admin']).order('nombre')
+    fetchUsuariosParaSelectores({ includeAdmins: true }).then(data => ({ data }))
   ]);
 
   return {

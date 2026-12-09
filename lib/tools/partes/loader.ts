@@ -5,6 +5,7 @@
 
 import { getSupabaseServer } from '@/lib/supabase-server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
+import { fetchUsuariosParaSelectores } from '@/lib/usuarios-server'
 
 import type {
     PaseListaItem,
@@ -320,7 +321,7 @@ export async function getAgendaDataV2(params: {
     const [edificiosRes, usuariosRes, estadosRes, tareasActivas] = await Promise.all([
         supabaseAdmin.from('edificios').select('id, nombre').order('nombre'),
         userRol !== 'trabajador'
-            ? supabaseAdmin.from('usuarios').select('id, email, nombre, rol, color_perfil').in('rol', ['trabajador', 'supervisor', 'admin']).order('nombre')
+            ? fetchUsuariosParaSelectores({ includeAdmins: true }).then(data => ({ data }))
             : Promise.resolve({ data: [] }),
         supabaseAdmin.from('estados_tareas').select('id, nombre, color').order('orden'),
         getTareasActivasConTrabajadores(userId, userRol)

@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useRef, useEffect } from "react"
+import React, { useState, useRef, useEffect, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Camera, Edit3, Check, X, Loader2, Sparkles, BrainCircuit, ArrowLeft, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -13,6 +13,7 @@ import { ToolGastoPlatinumProps } from "./types"
 import { analizarGastoAction, registrarGastoAction } from "@/app/actions/gastos"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Switch } from "@/components/ui/switch"
+import { filterAyudantesParaGasto, getUsuarioSelectorLabel, SYSTEM_USER_EMAIL, SYSTEM_USER_ID } from "@/lib/usuarios-utils"
 
 type PasoType = 'seleccion' | 'procesando' | 'confirmacion' | 'completado'
 
@@ -85,16 +86,42 @@ export function ToolGastoRegistry({
         }
         if (userRole === 'admin' || userRole === 'supervisor') {
             const loadWorkers = async () => {
-                const { data } = await supabase
-                    .from('usuarios')
-                    .select('id, email, nombre, rol, color_perfil')
-                    .in('rol', ['trabajador', 'supervisor', 'admin'])
-                    .order('nombre')
-                if (data) setUsuariosList(data)
+                const [trabRes, supRes] = await Promise.all([
+                    supabase
+                        .from('usuarios')
+                        .select('id, email, nombre, rol, color_perfil, configuracion_trabajadores!inner(activo)')
+                        .eq('rol', 'trabajador')
+                        .eq('configuracion_trabajadores.activo', true)
+                        .neq('id', SYSTEM_USER_ID)
+                        .order('nombre'),
+                    supabase
+                        .from('usuarios')
+                        .select('id, email, nombre, rol, color_perfil')
+                        .eq('rol', 'supervisor')
+                        .neq('id', SYSTEM_USER_ID)
+                        .neq('email', SYSTEM_USER_EMAIL)
+                        .order('nombre')
+                ])
+                const combined = [
+                    ...((trabRes.data || []).map((t: any) => ({
+                        id: t.id,
+                        email: t.email,
+                        nombre: t.nombre,
+                        rol: t.rol,
+                        color_perfil: t.color_perfil
+                    }))),
+                    ...(supRes.data || [])
+                ]
+                if (combined.length > 0) setUsuariosList(combined)
             }
             loadWorkers()
         }
     }, [initialUsuarios, userRole])
+
+    const ayudantesFiltrados = useMemo(
+        () => filterAyudantesParaGasto(usuariosList, userId, userRole),
+        [usuariosList, userId, userRole]
+    )
 
     // Precargar datos si estamos en modo edición
     useEffect(() => {
@@ -278,12 +305,12 @@ export function ToolGastoRegistry({
             const finalTipo = comprobanteUrl ? "material" : formData.tipo_gasto
             const esManoDeObra = finalTipo === "mano_de_obra"
             const chosenWorker = esManoDeObra && beneficiarioSelect !== "_ninguno_" && beneficiarioSelect !== "_otro_"
-                ? usuariosList.find(u => u.id === beneficiarioSelect)
+                ? ayudantesFiltrados.find(u => u.id === beneficiarioSelect)
                 : undefined
             const finalBeneficiarioId = chosenWorker ? chosenWorker.id : null
             const finalBeneficiarioNombre = esManoDeObra
                 ? (chosenWorker
-                    ? (chosenWorker.nombre?.trim() || chosenWorker.email?.split('@')[0] || null)
+                    ? getUsuarioSelectorLabel(chosenWorker)
                     : (beneficiarioSelect === "_otro_" && beneficiarioLibre.trim() ? beneficiarioLibre.trim() : null))
                 : null
 
@@ -524,8 +551,8 @@ export function ToolGastoRegistry({
                                             onValueChange={(val) => {
                                                 setBeneficiarioSelect(val)
                                                 if (val !== "_ninguno_" && val !== "_otro_") {
-                                                    const w = usuariosList.find(u => u.id === val)
-                                                    const wName = w?.nombre?.trim() || w?.email?.split('@')[0]
+                                                    const w = ayudantesFiltrados.find(u => u.id === val)
+                                                    const wName = w ? getUsuarioSelectorLabel(w) : null
                                                     if (wName && !formData.descripcion.trim()) {
                                                         setFormData(prev => ({ ...prev, descripcion: `mano de obra - ${wName.toLowerCase()}` }))
                                                     }
@@ -539,9 +566,12 @@ export function ToolGastoRegistry({
                                                 <SelectItem value="_ninguno_" className="text-xs text-zinc-500">
                                                     sin especificar (registro rapido)
                                                 </SelectItem>
-                                                {usuariosList.map(u => (
+                                                {ayudantesFiltrados.map(u => (
                                                     <SelectItem key={u.id} value={u.id} className="text-xs font-medium">
-                                                        {u.nombre?.trim() || u.email?.split('@')[0] || 'sin nombre'}
+                                                        {getUsuarioSelectorLabel(u)}
+                                                        {u.rol === 'supervisor' && (
+                                                            <span className="text-[10px] text-zinc-400 ml-1.5">(supervisor)</span>
+                                                        )}
                                                     </SelectItem>
                                                 ))}
                                                 <SelectItem value="_otro_" className="text-xs font-bold text-violet-600 dark:text-violet-400">

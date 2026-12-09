@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import { ActividadMaestra } from '@/lib/types/god-mode'
+import { fetchUsuariosParaSelectores } from '@/lib/usuarios-server'
 
 /**
  * GASTOS LOADER v110.0 (Modo Dios)
@@ -37,7 +38,7 @@ export async function getGastosData(userId: string, userRol: string) {
                 ? supabaseAdmin.from('supervisores_tareas').select('tareas(id, titulo, code, finalizada)').eq('id_supervisor', userId)
                 : supabaseAdmin.from('tareas').select('id, titulo, code').eq('finalizada', false).order('titulo'),
         userRol !== 'trabajador'
-            ? supabaseAdmin.from('usuarios').select('id, email, nombre, rol, color_perfil').in('rol', ['trabajador', 'supervisor']).order('nombre')
+            ? fetchUsuariosParaSelectores({ includeAdmins: false }).then(data => ({ data }))
             : Promise.resolve({ data: [] })
     ])
 

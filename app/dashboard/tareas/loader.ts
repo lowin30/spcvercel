@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin'
 import { validateSessionAndGetUser } from "@/lib/auth-bridge"
 
 import { executeSecureQuery } from "@/lib/rls-error-handler"
+import { fetchUsuariosParaSelectores } from "@/lib/usuarios-server"
 
 // Tipos base para los datos retornados
 export type Tarea = {
@@ -468,7 +469,7 @@ export async function getTareaDetail(id: string) {
             supabaseAdmin.from("estados_tareas").select("*").order("orden"),
             supabaseAdmin.from("usuarios").select("id, email, nombre, color_perfil, code").eq("rol", "supervisor"),
             supabaseAdmin.from("usuarios").select("id, email, nombre, color_perfil, configuracion_trabajadores!inner(activo)").eq("rol", "trabajador").eq("configuracion_trabajadores.activo", true),
-            supabaseAdmin.from("usuarios").select("id, email, nombre, rol, color_perfil").in("rol", ["trabajador", "supervisor", "admin"]).order("nombre"),
+            fetchUsuariosParaSelectores({ includeAdmins: true }).then(data => ({ data })),
 
             // Contexto de la tarea
             supabaseAdmin.from("departamentos").select("id, codigo, propietario, edificio_id"),
