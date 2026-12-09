@@ -476,8 +476,12 @@ export async function getTareaDetail(id: string) {
             supabaseAdmin.from("contactos").select("id, numero:telefono, nombre_contacto:nombreReal, departamento_id, id_padre"),
 
             // Gastos directos - REFACTORIZADO para protocolo platinum v3.0 (transparencia total sin filtros de liquidacion)
-            supabaseAdmin.from("gastos_tarea").select("*, usuarios(id, email, nombre, rol, color_perfil)").eq("id_tarea", tareaId).order("created_at", { ascending: false }),
+            supabaseAdmin.from("gastos_tarea").select("*, usuarios!gastos_tarea_id_usuario_fkey(id, email, nombre, rol, color_perfil)").eq("id_tarea", tareaId).order("created_at", { ascending: false }),
         ]);
+
+        if (gastosDirectRes.error) {
+            console.error("Error cargando gastos_tarea en getTareaDetail:", gastosDirectRes.error);
+        }
 
         if (tareaRes.error || !tareaRes.data) throw new Error("Tarea no encontrada");
         const tareaData = tareaRes.data;

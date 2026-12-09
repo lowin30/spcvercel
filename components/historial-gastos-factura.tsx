@@ -46,7 +46,7 @@ export function HistorialGastosFactura({
       // Construir query base
       let query = supabase
         .from('gastos_tarea')
-        .select('*, usuarios(email, color_perfil)')
+        .select('*, usuarios!gastos_tarea_id_usuario_fkey(email, color_perfil)')
         .eq('id_tarea', tareaId)
 
       // filtrar por tipo segun si la factura es de materiales o no
