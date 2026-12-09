@@ -21,11 +21,12 @@ export async function getTareasActivasConTrabajadores(
     userId: string,
     userRol: string
 ): Promise<TareaConTrabajadores[]> {
-    // 1. Obtener todas las tareas activas (finalizada = false) via supabaseAdmin con filtro de rol estricto
+    // 1. Obtener todas las tareas activas (mismo criterio que /dashboard/tareas solapa 'activas') via supabaseAdmin con filtro de rol estricto
     let query = supabaseAdmin
         .from('vista_tareas_completa')
         .select('*')
         .eq('finalizada', false)
+        .not('id_estado_nuevo', 'in', '(4,7,9,11)')
         .order('titulo')
 
     // 2. Filtrar por rol si no es admin
@@ -215,11 +216,12 @@ export async function getAgendaDataV2(params: {
         (a: any) => a.tipo_evento !== 'JORNAL' || a.estado === 'confirmado'
     )
 
-    // 2. Cargar Tareas activas (visitas_json + fecha_visita)
+    // 2. Cargar Tareas activas (mismo criterio que /dashboard/tareas solapa 'activas')
     let queryTareas = supabaseAdmin
         .from('vista_tareas_completa')
         .select('*')
         .eq('finalizada', false)
+        .not('id_estado_nuevo', 'in', '(4,7,9,11)')
 
     let supervisorTaskIds = new Set<number>()
     let trabajadorTaskIds = new Set<number>()
