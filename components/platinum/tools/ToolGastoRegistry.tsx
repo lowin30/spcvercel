@@ -507,7 +507,7 @@ export function ToolGastoRegistry({
                                         <SelectItem value="material" className="font-medium p-3">Material</SelectItem>
                                         <SelectItem value="herramienta" className="font-medium p-3">Herramienta</SelectItem>
                                         <SelectItem value="transporte" className="font-medium p-3">Transporte</SelectItem>
-                                        <SelectItem value="mano_de_obra" className="font-medium p-3">Mano de Obra</SelectItem>
+                                        <SelectItem value="mano_de_obra" className="font-medium p-3">Mano de Obra / Ayudante</SelectItem>
                                         <SelectItem value="otro" className="font-medium p-3">Otro</SelectItem>
                                     </SelectContent>
                                 </Select>

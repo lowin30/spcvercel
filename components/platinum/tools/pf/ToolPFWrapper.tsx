@@ -49,16 +49,15 @@ export function ToolPFWrapper({ onPresupuestoChange, userRol }: { onPresupuestoC
         }
     }, [action, editPf, userRol])
 
-    if (userRol && userRol !== 'admin') return null
-
     // Express created a PF → switch to edit mode
     useEffect(() => {
+        if (userRol && userRol !== 'admin') return
         if (expressCreatedPfId) {
             setIsLoading(true) // <-- Set loading immediately
             setMode("editar")
             loadEditData(expressCreatedPfId)
         }
-    }, [expressCreatedPfId])
+    }, [expressCreatedPfId, userRol])
 
     const loadCrearData = async () => {
         setIsLoading(true)
@@ -110,6 +109,8 @@ export function ToolPFWrapper({ onPresupuestoChange, userRol }: { onPresupuestoC
         // Also set local state for immediate transition feedback
         setExpressCreatedPfId(pfId)
     }
+
+    if (userRol && userRol !== 'admin') return null
 
     return (
         <Sheet open={isOpen} onOpenChange={(open) => !open && closeTool()}>

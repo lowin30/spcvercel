@@ -21,7 +21,7 @@ function getHoyArgentina(): string {
     return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' })
 }
 
-export function normalizeVisitasList(visitas: VisitaItem[]): VisitaItem[] {
+function normalizeVisitasList(visitas: VisitaItem[]): VisitaItem[] {
     const map = new Map<string, VisitaItem>()
 
     for (const v of visitas || []) {
@@ -45,7 +45,7 @@ export function normalizeVisitasList(visitas: VisitaItem[]): VisitaItem[] {
     return Array.from(map.values()).sort((a, b) => a.fecha.localeCompare(b.fecha))
 }
 
-export function computeProximaFechaVisita(visitas: VisitaItem[]): string | null {
+function computeProximaFechaVisita(visitas: VisitaItem[]): string | null {
     if (!visitas || visitas.length === 0) return null
     const hoy = getHoyArgentina()
     const sorted = [...visitas].sort((a, b) => a.fecha.localeCompare(b.fecha))
