@@ -12,7 +12,7 @@ import GastosPageClient from "./gastos-page-client"
 export default async function GastosPage() {
   const user = await validateSessionAndGetUser()
 
-  const { gastos, jornalesConSalario, lastLiquidation, tareas } = await getGastosData(user.id, user.rol)
+  const { gastos, jornalesConSalario, lastLiquidation, tareas, usuariosDisponibles } = await getGastosData(user.id, user.rol)
 
   return (
     <GastosPageClient
@@ -21,6 +21,7 @@ export default async function GastosPage() {
       initialJornales={jornalesConSalario}
       initialLastLiquidation={lastLiquidation}
       initialTareas={tareas}
+      usuariosDisponibles={usuariosDisponibles}
     />
   )
 }

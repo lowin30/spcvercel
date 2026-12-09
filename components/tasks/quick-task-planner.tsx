@@ -1,194 +1,292 @@
 "use client"
 
-import React, { useState } from "react"
-import { format, addDays, startOfToday } from "date-fns"
+import React, { useState, useMemo } from "react"
+import { format, parseISO, startOfToday } from "date-fns"
 import { es } from "date-fns/locale"
 import {
     Calendar as CalendarIcon,
     User,
-    Check,
     Loader2,
     CalendarPlus,
     Users,
-    ChevronRight,
-    CheckCircle2
+    CheckCircle2,
+    Briefcase,
+    StickyNote,
+    Search
 } from "lucide-react"
 import { Calendar } from "@/components/ui/calendar"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toast } from "sonner"
-import { agendarTareaMultiDia } from "@/lib/tools/partes/actions"
+import { saveVisitasTareaAction, addVisitasTareaAction, VisitaItem } from "@/app/dashboard/tareas/visitas-actions"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 
+export interface UsuarioSimple {
+    id: string
+    nombre?: string | null
+    email?: string | null
+    rol?: string | null
+    color_perfil?: string | null
+}
+
+export interface TareaSelectorItem {
+    id: number
+    titulo: string
+    code?: string
+    nombre_edificio?: string
+    visitas_json?: VisitaItem[]
+    trabajadores?: UsuarioSimple[]
+}
+
 interface QuickTaskPlannerProps {
-    tareaId: number
-    tareaTitulo: string
-    trabajadoresAsignados: Array<{
-        id: string
-        nombre: string
-        email: string
-        color_perfil: string
-    }>
+    tareaId?: number
+    tareaTitulo?: string
+    existingVisitas?: VisitaItem[]
+    trabajadoresAsignados?: UsuarioSimple[]
+    usuariosDisponibles?: UsuarioSimple[]
+    /** Opcional: para modo Agenda donde primero se elige la tarea */
+    availableTasks?: TareaSelectorItem[]
+    /** Fechas preseleccionadas (ej. al hacer click en el dia 4 en Agenda) */
+    initialDates?: Date[]
+    /** 'replace' actualiza visitas_json completo de la tarea; 'append' suma las fechas seleccionadas */
+    saveMode?: 'replace' | 'append'
     onSuccess?: () => void
     onCancel?: () => void
 }
 
+function getUserDisplayName(u: UsuarioSimple): string {
+    if (u.nombre && u.nombre.trim()) return u.nombre.trim()
+    if (u.email) return u.email.split("@")[0]
+    return "sin nombre"
+}
+
 export default function QuickTaskPlanner({
-    tareaId,
-    tareaTitulo,
+    tareaId: initialTareaId,
+    tareaTitulo: initialTareaTitulo,
+    existingVisitas = [],
     trabajadoresAsignados = [],
+    usuariosDisponibles = [],
+    availableTasks = [],
+    initialDates,
+    saveMode = 'replace',
     onSuccess,
     onCancel
 }: QuickTaskPlannerProps) {
-    const [selectedDays, setSelectedDays] = useState<Date[]>([])
-    const [selectedWorkers, setSelectedWorkers] = useState<string[]>(
-        trabajadoresAsignados.map(t => t.id)
-    )
-    const [isSaving, setIsSaving] = useState(false)
     const router = useRouter()
+    const [selectedTaskId, setSelectedTaskId] = useState<number>(initialTareaId || 0)
+    const [taskSearch, setTaskSearch] = useState("")
 
-    const toggleWorker = (id: string) => {
-        setSelectedWorkers(prev =>
-            prev.includes(id)
-                ? prev.filter(w => w !== id)
-                : [...prev, id]
+    const activeTaskObj = useMemo(() => {
+        if (availableTasks.length > 0 && selectedTaskId) {
+            return availableTasks.find(t => t.id === selectedTaskId)
+        }
+        return undefined
+    }, [availableTasks, selectedTaskId])
+
+    const effectiveTitulo = activeTaskObj?.titulo || initialTareaTitulo || "seleccionar tarea"
+    const effectiveVisitas = activeTaskObj?.visitas_json || existingVisitas
+
+    // Fechas iniciales: initialDates (ej. dia 4 en Agenda) o visitas existentes futuras/de hoy en modo replace
+    const computedInitialDates = useMemo(() => {
+        if (initialDates && initialDates.length > 0) return initialDates
+        if (saveMode === 'replace' && effectiveVisitas.length > 0) {
+            const hoyStr = format(startOfToday(), "yyyy-MM-dd")
+            const datesMap = new Map<string, Date>()
+            effectiveVisitas.forEach(v => {
+                if (!v?.fecha) return
+                const clean = String(v.fecha).split(/[ T]/)[0]
+                if (clean >= hoyStr && /^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+                    datesMap.set(clean, parseISO(`${clean}T12:00:00`))
+                }
+            })
+            return Array.from(datesMap.values())
+        }
+        return []
+    }, [initialDates, saveMode, effectiveVisitas])
+
+    const [selectedDays, setSelectedDays] = useState<Date[]>(computedInitialDates)
+    const [selectedUserId, setSelectedUserId] = useState<string>("_ninguno_")
+    const [nota, setNota] = useState<string>("")
+    const [isSaving, setIsSaving] = useState(false)
+
+    // Unificar usuarios disponibles: priorizar cuadrilla de la tarea, luego el resto (trabajadores/supervisores/admin)
+    const listaPersonas = useMemo(() => {
+        const cuadrilla = activeTaskObj?.trabajadores || trabajadoresAsignados || []
+        const seen = new Set<string>()
+        const merged: Array<UsuarioSimple & { esCuadrilla?: boolean }> = []
+
+        cuadrilla.forEach(u => {
+            if (u?.id && !seen.has(u.id)) {
+                seen.add(u.id)
+                merged.push({ ...u, esCuadrilla: true })
+            }
+        })
+        usuariosDisponibles.forEach(u => {
+            if (u?.id && !seen.has(u.id)) {
+                seen.add(u.id)
+                merged.push({ ...u, esCuadrilla: false })
+            }
+        })
+        return merged
+    }, [activeTaskObj, trabajadoresAsignados, usuariosDisponibles])
+
+    const filteredTasks = useMemo(() => {
+        if (!taskSearch.trim()) return availableTasks
+        const q = taskSearch.toLowerCase()
+        return availableTasks.filter(t =>
+            t.titulo.toLowerCase().includes(q) ||
+            (t.nombre_edificio || "").toLowerCase().includes(q) ||
+            (t.code || "").toLowerCase().includes(q)
         )
-    }
+    }, [availableTasks, taskSearch])
+
+    const selectedPersonObj = useMemo(
+        () => (selectedUserId !== "_ninguno_" ? listaPersonas.find(u => u.id === selectedUserId) : undefined),
+        [selectedUserId, listaPersonas]
+    )
 
     const handleSave = async () => {
-        if (selectedDays.length === 0) {
-            toast.error("Selecciona al menos un día")
+        if (!selectedTaskId) {
+            toast.error("selecciona una tarea")
             return
         }
-        if (selectedWorkers.length === 0) {
-            toast.error("Selecciona al menos un trabajador")
+        if (selectedDays.length === 0) {
+            toast.error("selecciona al menos un dia")
             return
         }
 
         try {
             setIsSaving(true)
+            const chosenPersonName = selectedPersonObj ? getUserDisplayName(selectedPersonObj) : null
+            const chosenPersonId = selectedPersonObj ? selectedPersonObj.id : null
+            const cleanNota = nota.trim() || null
+            const formattedDates = Array.from(new Set(selectedDays.map(d => format(d, "yyyy-MM-dd"))))
 
-            // Enviamos un registro por cada trabajador (batch de fechas por trabajador)
-            // Nota: Podríamos optimizarlo a un solo action "agendarTareaMatrix" en el futuro,
-            // pero para no tocar el backend mas de lo necesario, usaremos el robusto agendarTareaMultiDia en paralelo.
-
-            const results = await Promise.all(
-                selectedWorkers.map(workerId =>
-                    agendarTareaMultiDia({
-                        id_tarea: tareaId,
-                        id_trabajador: workerId,
-                        fechas: selectedDays.map(d => ({
-                            fecha: format(d, "yyyy-MM-dd"),
-                            tipo_jornada: "dia_completo"
-                        }))
-                    })
-                )
-            )
-
-            const errores = results.filter(r => !r.ok)
-            if (errores.length > 0) {
-                toast.error(errores[0].error || "Ocurrió un error al agendar")
+            let res
+            if (saveMode === 'append') {
+                res = await addVisitasTareaAction({
+                    id_tarea: selectedTaskId,
+                    fechas: formattedDates,
+                    id_usuario: chosenPersonId,
+                    nombre_usuario: chosenPersonName,
+                    nota: cleanNota,
+                })
             } else {
-                toast.success(`¡Hecho! Se han programado ${selectedDays.length * selectedWorkers.length} visitas.`)
-                if (onSuccess) onSuccess()
-                router.refresh()
+                // Conservar visitas pasadas (si existieran) + mapear los dias seleccionados preservando info previa si no se sobreescribe
+                const hoyStr = format(startOfToday(), "yyyy-MM-dd")
+                const pastVisitas = effectiveVisitas.filter(v => String(v.fecha).split(/[ T]/)[0] < hoyStr)
+
+                const newFutureVisitas: VisitaItem[] = formattedDates.map(fechaStr => {
+                    const prev = effectiveVisitas.find(v => String(v.fecha).split(/[ T]/)[0] === fechaStr)
+                    if (prev && !chosenPersonId && !cleanNota) {
+                        return prev
+                    }
+                    return {
+                        fecha: fechaStr,
+                        id_usuario: chosenPersonId || prev?.id_usuario || null,
+                        nombre_usuario: chosenPersonName || prev?.nombre_usuario || null,
+                        nota: cleanNota || prev?.nota || null,
+                    }
+                })
+
+                res = await saveVisitasTareaAction({
+                    id_tarea: selectedTaskId,
+                    visitas: [...pastVisitas, ...newFutureVisitas]
+                })
             }
-        } catch (e) {
-            toast.error("Error crítico al guardar")
+
+            if (!res.ok) {
+                toast.error(res.error || "no se pudieron guardar las visitas")
+                return
+            }
+
+            toast.success(`${formattedDates.length} visita${formattedDates.length === 1 ? "" : "s"} agendada${formattedDates.length === 1 ? "" : "s"}`)
+            router.refresh()
+            if (onSuccess) onSuccess()
+        } catch (e: any) {
+            toast.error(e?.message || "error al guardar visitas")
         } finally {
             setIsSaving(false)
         }
     }
 
+    const necesitaElegirTarea = !initialTareaId && availableTasks.length > 0
+
     return (
-        <div className="flex flex-col h-full max-h-[90vh] bg-background">
+        <div className="flex flex-col h-full max-h-[88vh] bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
             {/* Header Platinum */}
-            <div className="p-4 border-b bg-violet-600 dark:bg-violet-900 text-white sticky top-0 z-10">
+            <div className="p-3 sm:p-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 sticky top-0 z-10">
                 <div className="flex items-center gap-3">
-                    <div className="bg-white/20 p-2 rounded-xl">
-                        <CalendarPlus className="w-5 h-5 text-white" />
+                    <div className="bg-violet-600/10 dark:bg-violet-500/20 p-2 rounded-xl text-violet-600 dark:text-violet-400">
+                        <CalendarPlus className="w-5 h-5" />
                     </div>
-                    <div>
-                        <h3 className="font-bold text-lg leading-tight">Programador Matrix</h3>
-                        <p className="text-white/70 text-[10px] uppercase tracking-wider font-semibold">
-                            {tareaId} • {tareaTitulo}
+                    <div className="min-w-0">
+                        <h3 className="font-black text-base leading-tight lowercase">programar visitas</h3>
+                        <p className="text-zinc-500 dark:text-zinc-400 text-[11px] font-medium truncate">
+                            {selectedTaskId ? `#${selectedTaskId} · ${effectiveTitulo}` : "elegi tarea y dias en 1 paso"}
                         </p>
                     </div>
                 </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-6">
-                {/* Paso 1: Equipo */}
-                <section className="space-y-3">
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-sm font-bold text-violet-600 dark:text-violet-400">
-                            <Users className="w-4 h-4" />
-                            <span>EQUIPO ASIGNADO</span>
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                {/* Selector de Tarea (solo cuando viene desde Agenda sin tarea fija) */}
+                {necesitaElegirTarea && (
+                    <section className="space-y-2">
+                        <label className="text-[11px] font-black uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+                            <Briefcase className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                            tarea / edificio
+                        </label>
+                        <div className="relative">
+                            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <Input
+                                value={taskSearch}
+                                onChange={e => setTaskSearch(e.target.value)}
+                                placeholder="filtrar tarea o edificio..."
+                                className="h-9 pl-8 text-xs rounded-xl bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 mb-2"
+                            />
                         </div>
-                        <Badge variant="secondary" className="text-[10px] h-5 rounded-full px-2">
-                            {selectedWorkers.length} seleccionados
-                        </Badge>
-                    </div>
+                        <Select
+                            value={selectedTaskId ? selectedTaskId.toString() : ""}
+                            onValueChange={(v) => setSelectedTaskId(Number(v))}
+                        >
+                            <SelectTrigger className="h-10 rounded-xl bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-xs font-bold">
+                                <SelectValue placeholder="seleccionar tarea..." />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-60 bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
+                                {filteredTasks.length === 0 ? (
+                                    <div className="p-3 text-center text-xs text-zinc-400">sin tareas disponibles</div>
+                                ) : (
+                                    filteredTasks.map(t => (
+                                        <SelectItem key={t.id} value={t.id.toString()} className="text-xs">
+                                            <span className="font-bold">{t.titulo}</span>
+                                            {t.nombre_edificio ? <span className="text-zinc-400 ml-1.5">({t.nombre_edificio})</span> : null}
+                                        </SelectItem>
+                                    ))
+                                )}
+                            </SelectContent>
+                        </Select>
+                    </section>
+                )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {trabajadoresAsignados.length === 0 ? (
-                            <div className="col-span-full py-4 text-center border-2 border-dashed rounded-2xl text-muted-foreground text-xs italic">
-                                No hay personal fijo asignado a esta tarea aún.
-                            </div>
-                        ) : (
-                            trabajadoresAsignados.map((t) => (
-                                <div
-                                    key={t.id}
-                                    onClick={() => toggleWorker(t.id)}
-                                    className={cn(
-                                        "flex items-center gap-3 p-3 rounded-2xl border-2 transition-all cursor-pointer select-none",
-                                        selectedWorkers.includes(t.id)
-                                            ? "border-violet-500 bg-violet-500/5 shadow-sm"
-                                            : "border-transparent bg-secondary/30 grayscale hover:grayscale-0"
-                                    )}
-                                >
-                                    <div
-                                        className="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0"
-                                        style={{ backgroundColor: t.color_perfil || '#4f46e5' }}
-                                    >
-                                        {t.nombre?.charAt(0).toUpperCase() || <User className="w-4 h-4" />}
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-bold truncate leading-none mb-1">
-                                            {t.nombre || t.email.split('@')[0]}
-                                        </p>
-                                        <p className="text-[10px] text-muted-foreground truncate uppercase tracking-tighter">
-                                            Trabajador Fijo
-                                        </p>
-                                    </div>
-                                    {selectedWorkers.includes(t.id) && (
-                                        <div className="bg-violet-500 rounded-full p-1 shadow-md animate-in zoom-in-50 duration-200">
-                                            <Check className="w-3 h-3 text-white" />
-                                        </div>
-                                    )}
-                                </div>
-                            ))
-                        )}
-                    </div>
-                </section>
-
-                {/* Paso 2: Calendario */}
-                <section className="space-y-3">
+                {/* Calendario Multi-Dia */}
+                <section className="space-y-2">
                     <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-sm font-bold text-violet-600 dark:text-violet-400">
-                            <CalendarIcon className="w-4 h-4" />
-                            <span>CALENDARIO DE VISITAS</span>
+                        <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-zinc-500">
+                            <CalendarIcon className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                            <span>dias de visita (podes marcar varios)</span>
                         </div>
                         {selectedDays.length > 0 && (
-                            <Badge className="bg-emerald-500 hover:bg-emerald-600 text-[10px] h-5 rounded-full px-2 animate-in fade-in slide-in-from-right-2">
-                                {selectedDays.length} días marcados
+                            <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[10px] h-5 rounded-full px-2">
+                                {selectedDays.length} {selectedDays.length === 1 ? "dia" : "dias"}
                             </Badge>
                         )}
                     </div>
 
-                    <div className="bg-secondary/20 rounded-3xl p-2 border shadow-inner">
+                    <div className="bg-zinc-50 dark:bg-zinc-900/60 rounded-2xl p-2 border border-zinc-200 dark:border-zinc-800">
                         <Calendar
                             mode="multiple"
                             selected={selectedDays}
@@ -197,46 +295,101 @@ export default function QuickTaskPlanner({
                             fromDate={startOfToday()}
                             className="bg-transparent border-none w-full"
                             classNames={{
-                                head_cell: "text-muted-foreground font-bold text-[10px] uppercase",
+                                head_cell: "text-zinc-500 font-bold text-[10px] uppercase",
                                 cell: "text-center text-sm p-0 relative focus-within:relative focus-within:z-20",
-                                day: "h-11 w-11 p-0 font-normal aria-selected:opacity-100 hover:bg-violet-100 rounded-full transition-colors flex items-center justify-center mx-auto",
-                                day_selected: "bg-violet-600 text-white hover:bg-violet-700 hover:text-white focus:bg-violet-600 focus:text-white rounded-full shadow-lg font-bold scale-110",
-                                day_today: "bg-secondary text-primary font-bold border-2 border-violet-200",
-                                day_outside: "text-muted-foreground opacity-50",
-                                day_disabled: "text-muted-foreground opacity-50",
+                                day: "h-10 w-10 p-0 font-normal aria-selected:opacity-100 hover:bg-violet-100 dark:hover:bg-violet-900/40 rounded-full transition-colors flex items-center justify-center mx-auto",
+                                day_selected: "bg-violet-600 text-white hover:bg-violet-700 hover:text-white focus:bg-violet-600 focus:text-white rounded-full shadow font-bold",
+                                day_today: "bg-zinc-200 dark:bg-zinc-800 text-zinc-950 dark:text-zinc-100 font-bold border border-violet-400/50",
+                                day_outside: "text-zinc-400 opacity-40",
+                                day_disabled: "text-zinc-400 opacity-30",
                                 day_hidden: "invisible",
                             }}
+                        />
+                    </div>
+                </section>
+
+                {/* Quien va (opcional, sin obligar a tener cuadrilla) */}
+                <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                        <label className="text-[11px] font-black uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+                            <Users className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                            quien va (opcional)
+                        </label>
+                        <Select value={selectedUserId} onValueChange={setSelectedUserId}>
+                            <SelectTrigger className="h-10 rounded-xl bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-xs font-medium">
+                                <SelectValue placeholder="sin asignar (solo fecha)" />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-60 bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
+                                <SelectItem value="_ninguno_" className="text-xs font-medium text-zinc-500">
+                                    sin asignar (solo fecha)
+                                </SelectItem>
+                                {listaPersonas.map(u => (
+                                    <SelectItem key={u.id} value={u.id} className="text-xs">
+                                        <div className="flex items-center gap-2">
+                                            <span
+                                                className="w-2 h-2 rounded-full shrink-0"
+                                                style={{ backgroundColor: u.color_perfil || "#6366f1" }}
+                                            />
+                                            <span className="font-semibold">{getUserDisplayName(u)}</span>
+                                            {u.rol && (
+                                                <span className="text-[10px] text-zinc-400 uppercase">({u.rol})</span>
+                                            )}
+                                        </div>
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <label className="text-[11px] font-black uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+                            <StickyNote className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                            nota corta (opcional)
+                        </label>
+                        <Input
+                            value={nota}
+                            onChange={e => setNota(e.target.value)}
+                            placeholder="ej: mañana / lleva escalera"
+                            className="h-10 rounded-xl bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-xs"
                         />
                     </div>
                 </section>
             </div>
 
             {/* Acciones */}
-            <div className="p-4 border-t bg-secondary/10 sticky bottom-0 z-10 flex gap-2">
-                <Button
-                    variant="ghost"
-                    onClick={onCancel}
-                    disabled={isSaving}
-                    className="flex-1 h-12 rounded-2xl font-bold"
-                >
-                    Cancelar
-                </Button>
+            <div className="p-3 sm:p-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 sticky bottom-0 z-10 flex gap-2">
+                {onCancel && (
+                    <Button
+                        variant="ghost"
+                        onClick={onCancel}
+                        disabled={isSaving}
+                        className="flex-1 h-11 rounded-xl font-bold text-zinc-600 dark:text-zinc-300"
+                    >
+                        cancelar
+                    </Button>
+                )}
                 <Button
                     onClick={handleSave}
-                    disabled={isSaving || selectedDays.length === 0 || selectedWorkers.length === 0}
+                    disabled={isSaving || selectedDays.length === 0 || !selectedTaskId}
                     className={cn(
-                        "flex-[2] h-12 rounded-2xl font-bold transition-all shadow-xl",
-                        selectedDays.length > 0 && selectedWorkers.length > 0
-                            ? "bg-violet-600 hover:bg-violet-700 shadow-violet-200 dark:shadow-none"
+                        "flex-[2] h-11 rounded-xl font-black transition-all",
+                        selectedDays.length > 0 && selectedTaskId
+                            ? "bg-violet-600 hover:bg-violet-700 text-white shadow-md"
                             : ""
                     )}
                 >
                     {isSaving ? (
-                        <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                        <Loader2 className="w-4 h-4 animate-spin mr-2" />
                     ) : (
-                        <CheckCircle2 className="w-5 h-5 mr-2" />
+                        <CheckCircle2 className="w-4 h-4 mr-2" />
                     )}
-                    {isSaving ? "Guardando..." : `Programar ${selectedDays.length * selectedWorkers.length} visitas`}
+                    {isSaving
+                        ? "guardando..."
+                        : !selectedTaskId
+                            ? "elegi una tarea"
+                            : selectedDays.length === 0
+                                ? "selecciona al menos 1 dia"
+                                : `guardar ${selectedDays.length} ${selectedDays.length === 1 ? "visita" : "visitas"}`}
                 </Button>
             </div>
         </div>

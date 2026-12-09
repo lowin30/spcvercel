@@ -71,6 +71,7 @@ interface GastosPageClientProps {
     initialJornales: ParteTrabajoConSalario[]
     initialLastLiquidation: Liquidacion | null
     initialTareas: Tarea[]
+    usuariosDisponibles?: any[]
 }
 
 export default function GastosPageClient({
@@ -79,6 +80,7 @@ export default function GastosPageClient({
     initialJornales,
     initialLastLiquidation,
     initialTareas,
+    usuariosDisponibles = [],
 }: GastosPageClientProps) {
     const router = useRouter()
 
@@ -170,6 +172,7 @@ export default function GastosPageClient({
                 <ToolGastoPlatinum
                     userId={userDetails.id}
                     userRole={userDetails.rol as any}
+                    usuariosDisponibles={usuariosDisponibles}
                     initialData={initialGastos as any}
                 />
             </div>

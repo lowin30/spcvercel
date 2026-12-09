@@ -61,6 +61,13 @@ export interface TareaConTrabajadores {
     titulo: string
     code: string
     nombre_edificio: string
+    fecha_visita?: string | null
+    visitas_json?: Array<{
+        fecha: string
+        id_usuario?: string | null
+        nombre_usuario?: string | null
+        nota?: string | null
+    }>
     trabajadores: Array<{
         id: string
         nombre: string
@@ -88,6 +95,7 @@ export interface AgendaEvento {
     nombre_edificio?: string
     id_usuario?: string
     nombre_usuario?: string
+    nota?: string
     tipo_jornada?: 'dia_completo' | 'medio_dia'
     id_estado_tarea?: number
     estado_tarea?: string

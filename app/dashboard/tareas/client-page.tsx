@@ -32,6 +32,7 @@ type Props = {
         edificios: any[]
         supervisores: any[]
         estados: any[]
+        usuarios?: any[]
     }
 }
 
@@ -152,7 +153,7 @@ export default function TareasClientPage({
 
                 <div className="mt-4">
                     {tareas.length > 0 ? (
-                        <TaskList tasks={tareas} userRole={userDetails?.rol} supervisoresMap={supervisoresMap} />
+                        <TaskList tasks={tareas} userRole={userDetails?.rol} supervisoresMap={supervisoresMap} usuariosDisponibles={catalogs?.usuarios || []} />
                     ) : (
                         <Card className="border-dashed border-2 py-10">
                             <CardContent className="flex flex-col items-center justify-center text-muted-foreground">

@@ -4,17 +4,12 @@ import React, { useState } from "react"
 import { format, parseISO, isAfter, startOfDay } from "date-fns"
 import { es } from "date-fns/locale"
 import {
-    CalendarDays,
-    Plus,
     X,
-    User,
     Calendar as CalendarIcon,
-    AlertCircle,
     Loader2,
     CalendarPlus
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import {
     Tooltip,
     TooltipContent,
@@ -23,137 +18,169 @@ import {
 } from "@/components/ui/tooltip"
 import {
     Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger
+    DialogContent
 } from "@/components/ui/dialog"
 import { toast } from "sonner"
-import { marcarAusencia, planificarParte } from "@/lib/tools/partes/actions"
+import { removeVisitaTareaAction, VisitaItem } from "@/app/dashboard/tareas/visitas-actions"
 import { useRouter } from "next/navigation"
-import QuickTaskPlanner from "@/components/tasks/quick-task-planner"
-
-interface Proyectado {
-    id: number
-    fecha: string
-    id_trabajador: string
-    tipo_jornada: 'dia_completo' | 'medio_dia'
-    usuarios?: {
-        id: string
-        email: string
-        nombre: string
-        color_perfil: string
-    }
-}
+import QuickTaskPlanner, { UsuarioSimple } from "@/components/tasks/quick-task-planner"
 
 interface MultiVisitaInteractivaProps {
     tareaId: number
     tareaTitulo: string
-    proyectados: Proyectado[]
+    userRole?: string
+    proyectados: VisitaItem[]
     trabajadoresAsignados: any[]
     trabajadoresDisponibles: any[]
+    usuariosDisponibles?: UsuarioSimple[]
 }
 
 export function MultiVisitaInteractiva({
     tareaId,
     tareaTitulo,
+    userRole = "trabajador",
     proyectados = [],
     trabajadoresAsignados = [],
-    trabajadoresDisponibles = []
+    trabajadoresDisponibles = [],
+    usuariosDisponibles = []
 }: MultiVisitaInteractivaProps) {
     const [isAdding, setIsAdding] = useState(false)
-    const [isDeleting, setIsDeleting] = useState<number | null>(null)
+    const [deletingKey, setDeletingKey] = useState<string | null>(null)
     const router = useRouter()
 
-    const handleRemove = async (id: number) => {
+    const canEdit = userRole === "admin" || userRole === "supervisor"
+
+    const handleRemove = async (visita: VisitaItem, key: string) => {
         try {
-            setIsDeleting(id)
-            const res = await marcarAusencia(id)
+            setDeletingKey(key)
+            const res = await removeVisitaTareaAction({
+                id_tarea: tareaId,
+                fecha: visita.fecha,
+                id_usuario: visita.id_usuario || null
+            })
             if (res.ok) {
-                toast.success("Visita eliminada")
+                toast.success("visita eliminada")
                 router.refresh()
             } else {
-                toast.error(res.error || "No se pudo eliminar")
+                toast.error(res.error || "no se pudo eliminar")
             }
-        } catch (e) {
-            toast.error("Error al eliminar visita")
+        } catch {
+            toast.error("error al eliminar visita")
         } finally {
-            setIsDeleting(null)
+            setDeletingKey(null)
         }
     }
 
-    const proximasVisitas = proyectados.filter(p => {
-        const d = parseISO(p.fecha)
-        return isAfter(d, startOfDay(new Date())) || format(d, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd')
-    })
+    const hoy = startOfDay(new Date())
+    const hoyStr = format(new Date(), "yyyy-MM-dd")
+
+    const proximasVisitas = (proyectados || [])
+        .filter(p => {
+            if (!p?.fecha) return false
+            const clean = String(p.fecha).split(/[ T]/)[0]
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return false
+            const d = parseISO(clean)
+            return isAfter(d, hoy) || clean === hoyStr
+        })
+        .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))
+
+    const cuadrillaMapeada: UsuarioSimple[] = (trabajadoresAsignados || [])
+        .filter(t => t?.usuarios?.id)
+        .map(t => ({
+            id: t.usuarios.id,
+            nombre: t.usuarios.nombre || t.usuarios.email?.split("@")[0] || "trabajador",
+            email: t.usuarios.email,
+            rol: "trabajador",
+            color_perfil: t.usuarios.color_perfil
+        }))
+
+    const poolUsuarios: UsuarioSimple[] = usuariosDisponibles.length > 0
+        ? usuariosDisponibles
+        : (trabajadoresDisponibles || []).map(t => ({
+            id: t.id,
+            nombre: t.nombre || t.email?.split("@")[0],
+            email: t.email,
+            rol: "trabajador",
+            color_perfil: t.color_perfil
+        }))
 
     return (
         <div className="space-y-3">
             <div className="flex flex-wrap gap-2 items-center">
                 {proximasVisitas.length === 0 ? (
-                    <span className="text-muted-foreground text-xs italic">Sin visitas programadas</span>
+                    <span className="text-muted-foreground text-xs italic">sin visitas programadas</span>
                 ) : (
-                    proximasVisitas.map((p) => (
-                        <div
-                            key={p.id}
-                            className="group flex items-center gap-2 bg-secondary/50 hover:bg-secondary border border-border/40 rounded-full pl-2 pr-1 py-1 transition-all"
-                        >
-                            <CalendarIcon className="w-3 h-3 text-violet-500" />
-                            <div className="flex flex-col leading-none">
-                                <span className="text-[11px] font-bold">
-                                    {format(parseISO(p.fecha), "eee d MMM", { locale: es })}
-                                </span>
-                                {p.usuarios && (
-                                    <span className="text-[9px] text-muted-foreground truncate max-w-[80px]">
-                                        {p.usuarios.nombre || p.usuarios.email.split('@')[0]}
+                    proximasVisitas.map((p, idx) => {
+                        const cleanFecha = String(p.fecha).split(/[ T]/)[0]
+                        const key = `${cleanFecha}-${p.id_usuario || idx}`
+                        const labelPersona = p.nombre_usuario || (p as any).usuarios?.nombre || (p as any).usuarios?.email?.split("@")[0]
+
+                        return (
+                            <div
+                                key={key}
+                                className="group flex items-center gap-2 bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 rounded-full pl-2.5 pr-1.5 py-1 transition-all"
+                            >
+                                <CalendarIcon className="w-3 h-3 text-violet-600 dark:text-violet-400 shrink-0" />
+                                <div className="flex flex-col leading-none pr-1">
+                                    <span className="text-[11px] font-bold text-zinc-900 dark:text-zinc-100">
+                                        {format(parseISO(cleanFecha), "eee d MMM", { locale: es })}
                                     </span>
+                                    {(labelPersona || p.nota) && (
+                                        <span className="text-[9px] text-zinc-500 dark:text-zinc-400 truncate max-w-[110px]">
+                                            {[labelPersona, p.nota].filter(Boolean).join(" · ")}
+                                        </span>
+                                    )}
+                                </div>
+
+                                {canEdit && (
+                                    <TooltipProvider>
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <button
+                                                    onClick={() => handleRemove(p, key)}
+                                                    disabled={deletingKey === key}
+                                                    className="h-5 w-5 rounded-full flex items-center justify-center text-zinc-400 hover:bg-rose-600 hover:text-white transition-colors"
+                                                >
+                                                    {deletingKey === key ? (
+                                                        <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                                                    ) : (
+                                                        <X className="w-2.5 h-2.5" />
+                                                    )}
+                                                </button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>eliminar visita</TooltipContent>
+                                        </Tooltip>
+                                    </TooltipProvider>
                                 )}
                             </div>
-
-                            <TooltipProvider>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <button
-                                            onClick={() => handleRemove(p.id)}
-                                            disabled={isDeleting === p.id}
-                                            className="h-5 w-5 rounded-full flex items-center justify-center hover:bg-destructive hover:text-destructive-foreground transition-colors"
-                                        >
-                                            {isDeleting === p.id ? (
-                                                <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                                            ) : (
-                                                <X className="w-2.5 h-2.5" />
-                                            )}
-                                        </button>
-                                    </TooltipTrigger>
-                                    <TooltipContent>Eliminar visita</TooltipContent>
-                                </Tooltip>
-                            </TooltipProvider>
-                        </div>
-                    ))
+                        )
+                    })
                 )}
 
+                {canEdit && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsAdding(true)}
+                        className="h-8 rounded-full border-dashed border-violet-500/50 hover:border-violet-500 hover:bg-violet-500/10 text-violet-600 dark:text-violet-400 gap-1 px-3"
+                    >
+                        <CalendarPlus className="w-3.5 h-3.5" />
+                        <span className="text-xs font-medium">programar</span>
+                    </Button>
+                )}
+            </div>
+
+            {canEdit && (
                 <Dialog open={isAdding} onOpenChange={setIsAdding}>
-                    <DialogTrigger asChild>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 rounded-full border-dashed border-violet-500/50 hover:border-violet-500 hover:bg-violet-500/5 text-violet-600 gap-1 px-3"
-                        >
-                            <CalendarPlus className="w-3.5 h-3.5" />
-                            <span className="text-xs font-medium">Programar</span>
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden border-none bg-transparent shadow-none">
-                        <div className="bg-background rounded-3xl overflow-hidden shadow-2xl border">
+                    <DialogContent className="sm:max-w-[460px] p-0 overflow-hidden border-none bg-transparent shadow-none">
+                        <div className="bg-white dark:bg-zinc-950 rounded-3xl overflow-hidden shadow-2xl border border-zinc-200 dark:border-zinc-800">
                             <QuickTaskPlanner
                                 tareaId={tareaId}
                                 tareaTitulo={tareaTitulo}
-                                trabajadoresAsignados={trabajadoresAsignados.map(t => ({
-                                    id: t.usuarios.id,
-                                    nombre: t.usuarios.nombre || t.usuarios.email.split('@')[0],
-                                    email: t.usuarios.email,
-                                    color_perfil: t.usuarios.color_perfil
-                                }))}
+                                existingVisitas={proyectados}
+                                trabajadoresAsignados={cuadrillaMapeada}
+                                usuariosDisponibles={poolUsuarios}
+                                saveMode="replace"
                                 onSuccess={() => {
                                     setIsAdding(false)
                                     router.refresh()
@@ -163,7 +190,7 @@ export function MultiVisitaInteractiva({
                         </div>
                     </DialogContent>
                 </Dialog>
-            </div>
+            )}
         </div>
     )
 }

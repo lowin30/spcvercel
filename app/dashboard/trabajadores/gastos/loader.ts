@@ -23,7 +23,7 @@ export async function getGastosData(userId: string, userRol: string) {
     // admin: ve todo
 
     // 2. Ejecutar consultas en paralelo para velocidad
-    const [actividadResponse, liquidacionResponse, tareasPromise] = await Promise.all([
+    const [actividadResponse, liquidacionResponse, tareasPromise, usuariosRes] = await Promise.all([
         actividadQuery.order('fecha', { ascending: false }),
         supabaseAdmin
             .from('liquidaciones_trabajadores')
@@ -35,7 +35,10 @@ export async function getGastosData(userId: string, userRol: string) {
             ? supabaseAdmin.from('trabajadores_tareas').select('tareas(id, titulo, code, finalizada)').eq('id_trabajador', userId)
             : (userRol === 'supervisor')
                 ? supabaseAdmin.from('supervisores_tareas').select('tareas(id, titulo, code, finalizada)').eq('id_supervisor', userId)
-                : supabaseAdmin.from('tareas').select('id, titulo, code').eq('finalizada', false).order('titulo')
+                : supabaseAdmin.from('tareas').select('id, titulo, code').eq('finalizada', false).order('titulo'),
+        userRol !== 'trabajador'
+            ? supabaseAdmin.from('usuarios').select('id, email, nombre, rol, color_perfil').in('rol', ['trabajador', 'supervisor']).order('nombre')
+            : Promise.resolve({ data: [] })
     ])
 
     const actividadResult = (actividadResponse.data || []) as ActividadMaestra[]
@@ -52,7 +55,7 @@ export async function getGastosData(userId: string, userRol: string) {
         }))
 
     const jornalesConSalario = actividadResult
-        .filter(a => a.tipo_evento === 'JORNAL')
+        .filter(a => a.tipo_evento === 'JORNAL' && (a as any).estado === 'confirmado')
         .map(a => ({
             ...a,
             salario_diario: (a.monto / (a.detalle_tipo === 'medio_dia' ? 0.5 : 1)), // Revertir para UI si es necesario
@@ -69,5 +72,6 @@ export async function getGastosData(userId: string, userRol: string) {
         jornalesConSalario,
         lastLiquidation,
         tareas: tareasData,
+        usuariosDisponibles: (usuariosRes as any)?.data || [],
     }
 }

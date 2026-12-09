@@ -32,6 +32,7 @@ export function ToolJornalPlatinum({
                 .from('vista_actividad_maestra_god_mode')
                 .select('*')
                 .eq('tipo_evento', 'JORNAL')
+                .eq('estado', 'confirmado')
 
             if (tareaId) {
                 query = query.eq('id_tarea', tareaId)

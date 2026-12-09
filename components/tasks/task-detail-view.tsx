@@ -51,6 +51,7 @@ interface TaskDetailViewProps {
         trabajadoresAsignados: any[]
         trabajadoresDisponibles: any[]
         supervisoresDisponibles: any[]
+        usuariosDisponibles?: any[]
         comentarios: any[]
         presupuestoBase: any
         presupuestoFinal: any
@@ -485,6 +486,7 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
                                             tareaId={Number(tarea.id)}
                                             userId={userDetails?.id}
                                             userRole={userDetails?.rol}
+                                            usuariosDisponibles={initialData.usuariosDisponibles}
                                             initialData={initialData.gastos as any}
                                             onSuccess={() => refreshData()}
                                         />
@@ -545,7 +547,9 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
                                     tareaTitulo={tarea.titulo}
                                     proyectados={initialData.proyectados}
                                     trabajadoresAsignados={trabajadoresAsignados}
+                                    userRole={userDetails?.rol}
                                     trabajadoresDisponibles={initialData.trabajadoresDisponibles}
+                                    usuariosDisponibles={initialData.usuariosDisponibles}
                                 />
                             </div>
 

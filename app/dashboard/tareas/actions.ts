@@ -326,7 +326,19 @@ export async function createTask(data: any) {
 
     const created = result as { id: number, code: string }
 
+    // Sincronizar visitas_json si se creo con fecha_visita
+    if (created?.id && rpcParams.p_fecha_visita) {
+      const cleanFecha = String(rpcParams.p_fecha_visita).split(/[ T]/)[0]
+      if (/^\d{4}-\d{2}-\d{2}$/.test(cleanFecha)) {
+        await supabaseAdmin
+          .from('tareas')
+          .update({ visitas_json: [{ fecha: cleanFecha, ...(rpcParams.p_id_trabajador ? { id_usuario: rpcParams.p_id_trabajador } : {}) }] })
+          .eq('id', created.id)
+      }
+    }
+
     revalidatePath('/dashboard/tareas')
+    revalidatePath('/dashboard/agenda')
     return { success: true, task: created }
 
   } catch (e: any) {
@@ -683,8 +695,27 @@ export async function updateTaskDateAction(taskId: number, dateString: string | 
       if (updateError) throw updateError
     }
 
+    // Sincronizar visitas_json cuando se cambia fecha_visita directamente
+    const { data: currentTask } = await supabaseAdmin
+      .from('tareas')
+      .select('visitas_json')
+      .eq('id', taskId)
+      .single()
+
+    const existingVisitas: any[] = Array.isArray(currentTask?.visitas_json) ? currentTask.visitas_json : []
+    if (dateString) {
+      const cleanFecha = String(dateString).split(/[ T]/)[0]
+      if (/^\d{4}-\d{2}-\d{2}$/.test(cleanFecha) && !existingVisitas.some((v: any) => v.fecha === cleanFecha)) {
+        await supabaseAdmin
+          .from('tareas')
+          .update({ visitas_json: [...existingVisitas, { fecha: cleanFecha }].sort((a, b) => a.fecha.localeCompare(b.fecha)) })
+          .eq('id', taskId)
+      }
+    }
+
     revalidatePath(`/dashboard/tareas/${taskId}`)
     revalidatePath('/dashboard/tareas')
+    revalidatePath('/dashboard/agenda')
     return { success: true, message: "fecha actualizada" }
   } catch (error: any) {
     console.error("update date error:", error)

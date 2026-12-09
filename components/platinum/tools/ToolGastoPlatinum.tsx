@@ -18,6 +18,7 @@ export function ToolGastoPlatinum({
     mode = 'full',
     userRole = 'trabajador',
     userId,
+    usuariosDisponibles = [],
     onSuccess
 }: ToolGastoPlatinumProps) {
     const [activeTab, setActiveTab] = useState<string>(tareaId ? "registry" : "history")
@@ -102,6 +103,7 @@ export function ToolGastoPlatinum({
                                 tareaId={tareaId}
                                 userRole={userRole}
                                 userId={userId}
+                                usuariosDisponibles={usuariosDisponibles}
                                 onSuccess={handleSuccess}
                                 editData={editingGasto}
                             />

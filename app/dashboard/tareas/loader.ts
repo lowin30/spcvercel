@@ -457,7 +457,7 @@ export async function getTareaDetail(id: string) {
         }
 
         // 2. CARGA ATÓMICA
-        const [tareaRes, comentariosRes, estadosRes, supervisoresDispRes, workersDispRes, depsDispRes, contactosRes, gastosDirectRes, partesRes] = await Promise.all([
+        const [tareaRes, comentariosRes, estadosRes, supervisoresDispRes, workersDispRes, allUsersRes, depsDispRes, contactosRes, gastosDirectRes] = await Promise.all([
             // La joya de la corona: Datos de la tarea + Finanzas/Gastos inyectados por el SQL
             supabase.from(primaryView).select("*").eq("id", tareaId).single(),
 
@@ -466,8 +466,9 @@ export async function getTareaDetail(id: string) {
 
             // Catálogos necesarios para interacción
             supabaseAdmin.from("estados_tareas").select("*").order("orden"),
-            supabaseAdmin.from("usuarios").select("id, email, color_perfil, code").eq("rol", "supervisor"),
-            supabaseAdmin.from("usuarios").select("id, email, color_perfil, configuracion_trabajadores!inner(activo)").eq("rol", "trabajador").eq("configuracion_trabajadores.activo", true),
+            supabaseAdmin.from("usuarios").select("id, email, nombre, color_perfil, code").eq("rol", "supervisor"),
+            supabaseAdmin.from("usuarios").select("id, email, nombre, color_perfil, configuracion_trabajadores!inner(activo)").eq("rol", "trabajador").eq("configuracion_trabajadores.activo", true),
+            supabaseAdmin.from("usuarios").select("id, email, nombre, rol, color_perfil").in("rol", ["trabajador", "supervisor", "admin"]).order("nombre"),
 
             // Contexto de la tarea
             supabaseAdmin.from("departamentos").select("id, codigo, propietario, edificio_id"),
@@ -475,9 +476,6 @@ export async function getTareaDetail(id: string) {
 
             // Gastos directos - REFACTORIZADO para protocolo platinum v3.0 (transparencia total sin filtros de liquidacion)
             supabaseAdmin.from("gastos_tarea").select("*, usuarios(id, email, nombre, rol, color_perfil)").eq("id_tarea", tareaId).order("created_at", { ascending: false }),
-
-            // Multi-fechas: Proyectados de la agenda (Visitas)
-            supabaseAdmin.from("partes_de_trabajo").select("*, usuarios!id_trabajador(id, email, nombre, color_perfil)").eq("id_tarea", tareaId).eq("estado", "proyectado").order("fecha", { ascending: true })
         ]);
 
         if (tareaRes.error || !tareaRes.data) throw new Error("Tarea no encontrada");
@@ -602,6 +600,9 @@ export async function getTareaDetail(id: string) {
             email_usuario: g.usuarios?.email || '',
             nombre_usuario: g.usuarios?.nombre || '',
             rol_usuario: g.usuarios?.rol || '',
+            beneficiario_id: g.beneficiario_id || null,
+            beneficiario_nombre: g.beneficiario_nombre || null,
+            pagado_beneficiario: Boolean(g.pagado_beneficiario),
             titulo_tarea: tareaData.titulo,
             codigo_tarea: tareaData.code || tareaData.codigo,
             nombre_edificio: tareaData.nombre_edificio,
@@ -616,13 +617,18 @@ export async function getTareaDetail(id: string) {
 
         const total_gastos_reales = gastosMapeados.reduce((acc: number, g: any) => acc + (Number(g.monto) || 0), 0);
 
+        const visitasFromTask = Array.isArray((tareaData as any).visitas_json) && (tareaData as any).visitas_json.length > 0
+            ? (tareaData as any).visitas_json
+            : (tareaData.fecha_visita ? [{ fecha: String(tareaData.fecha_visita).split(/[ T]/)[0] }] : []);
+
         return {
             tarea: tareaLegacy,
             userDetails: usuario,
             supervisor: supervisorData,
             trabajadoresAsignados,
-            trabajadoresDisponibles: workersDispRes.data?.map(t => ({ id: t.id, email: t.email, color_perfil: t.color_perfil })) || [],
+            trabajadoresDisponibles: workersDispRes.data?.map(t => ({ id: t.id, email: t.email, nombre: (t as any).nombre || '', color_perfil: t.color_perfil })) || [],
             supervisoresDisponibles: supervisoresDispRes.data || [],
+            usuariosDisponibles: allUsersRes.data || [],
             comentarios: comentariosRes.data?.map(c => ({
                 ...c,
                 usuarios: {
@@ -635,7 +641,7 @@ export async function getTareaDetail(id: string) {
             })) || [],
             presupuestoBase: pbData,
             presupuestoFinal: pfFinal,
-            proyectados: (tareaData as any).proyectados_json || partesRes.data || [],
+            proyectados: visitasFromTask,
             gastos: gastosMapeados,
             total_gastos: total_gastos_reales,
             estados: estadosRes.data || [],

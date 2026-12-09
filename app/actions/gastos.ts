@@ -173,15 +173,26 @@ export async function registrarGastoAction(gastoData: any) {
         // Regla estricta Platinum: Si tiene comprobante, forzar siempre tipo_gasto = 'material'
         const tieneComprobante = Boolean(gastoData.comprobante_url || gastoData.imagen_procesada_url)
         const tipoGastoFinal = tieneComprobante ? "material" : cleanGastoText(gastoData.tipo_gasto)
+        const montoEntero = Math.round(Number(gastoData.monto) || 0)
+
+        const esManoDeObra = tipoGastoFinal === "mano_de_obra"
+        const beneficiarioId = esManoDeObra && gastoData.beneficiario_id ? String(gastoData.beneficiario_id) : null
+        const beneficiarioNombre = esManoDeObra && gastoData.beneficiario_nombre
+            ? cleanGastoText(String(gastoData.beneficiario_nombre))
+            : null
+        const pagadoBeneficiario = esManoDeObra ? Boolean(gastoData.pagado_beneficiario) : false
 
         const normalizedData: any = {
             id_tarea: gastoData.id_tarea,
-            monto: parseFloat(gastoData.monto),
+            monto: montoEntero,
             descripcion: cleanGastoText(gastoData.descripcion),
             tipo_gasto: tipoGastoFinal,
             fecha_gasto: finalDate, // Campo real en la base de datos (v87.2 fix)
             id_usuario: userId,
             liquidado: gastoData.liquidado ?? false,
+            beneficiario_id: beneficiarioId,
+            beneficiario_nombre: beneficiarioNombre,
+            pagado_beneficiario: pagadoBeneficiario,
         }
 
         // Blindaje Platinum v3.0: Solo actualizar URLs de imagen si se proveen nuevos valores
@@ -342,6 +353,76 @@ export async function eliminarGastoAction(gastoId: any) {
     } catch (error: any) {
         console.error("Error en eliminarGastoAction:", error)
         return { success: false, error: error.message || "error al eliminar el gasto" }
+    }
+}
+
+/**
+ * Alterna el estado de pago al ayudante/beneficiario en un gasto de mano de obra.
+ * No modifica gastos_tarea.id_usuario (siempre sigue siendo el supervisor para su reembolso).
+ */
+export async function togglePagadoBeneficiarioAction(gastoId: any, pagado: boolean) {
+    const cleanId = Number(String(gastoId).replace('G-', ''))
+    try {
+        const user = await validateSessionAndGetUser()
+        if (!user || !['admin', 'supervisor'].includes(user.rol)) {
+            return { success: false, error: 'solo supervisores o admin pueden marcar pagos a ayudantes' }
+        }
+
+        const { data: gasto, error: errFetch } = await supabaseAdmin
+            .from('gastos_tarea')
+            .select('id, id_usuario, id_tarea')
+            .eq('id', cleanId)
+            .single()
+
+        if (errFetch || !gasto) {
+            return { success: false, error: 'gasto no encontrado' }
+        }
+
+        if (user.rol !== 'admin' && gasto.id_usuario !== user.id) {
+            return { success: false, error: 'solo podes actualizar pagos de gastos propios' }
+        }
+
+        const { error: errUpd } = await supabaseAdmin
+            .from('gastos_tarea')
+            .update({ pagado_beneficiario: pagado, updated_at: new Date().toISOString() })
+            .eq('id', cleanId)
+
+        if (errUpd) return { success: false, error: errUpd.message }
+
+        if (gasto.id_tarea) revalidatePath(`/dashboard/tareas/${gasto.id_tarea}`)
+        revalidatePath('/dashboard/trabajadores/gastos')
+        return { success: true }
+    } catch (e: any) {
+        return { success: false, error: e.message || 'error al actualizar pago' }
+    }
+}
+
+export async function marcarBeneficiarioPagadoBatchAction(gastoIds: Array<number | string>, pagado: boolean) {
+    try {
+        const user = await validateSessionAndGetUser()
+        if (!user || !['admin', 'supervisor'].includes(user.rol)) {
+            return { success: false, error: 'no autorizado' }
+        }
+
+        const cleanIds = gastoIds.map(id => Number(String(id).replace('G-', ''))).filter(n => !isNaN(n) && n > 0)
+        if (cleanIds.length === 0) return { success: false, error: 'sin registros' }
+
+        let query = supabaseAdmin
+            .from('gastos_tarea')
+            .update({ pagado_beneficiario: pagado, updated_at: new Date().toISOString() })
+            .in('id', cleanIds)
+
+        if (user.rol !== 'admin') {
+            query = query.eq('id_usuario', user.id)
+        }
+
+        const { error } = await query
+        if (error) return { success: false, error: error.message }
+
+        revalidatePath('/dashboard/trabajadores/gastos')
+        return { success: true }
+    } catch (e: any) {
+        return { success: false, error: e.message || 'error al actualizar lote' }
     }
 }
 

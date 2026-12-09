@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase-client"
 import { ToolGastoPlatinumProps } from "./types"
 import { analizarGastoAction, registrarGastoAction } from "@/app/actions/gastos"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Switch } from "@/components/ui/switch"
 
 type PasoType = 'seleccion' | 'procesando' | 'confirmacion' | 'completado'
 
@@ -22,6 +23,7 @@ export function ToolGastoRegistry({
     onSuccess,
     userRole,
     userId,
+    usuariosDisponibles: initialUsuarios = [],
     editData
 }: ToolGastoPlatinumProps) {
     const [paso, setPaso] = useState<PasoType>('seleccion')
@@ -60,6 +62,10 @@ export function ToolGastoRegistry({
     }
     const [tareas, setTareas] = useState<{ id: number; titulo: string; code: string }[]>([])
     const [selectedTareaId, setSelectedTareaId] = useState<string | null>(tareaId ? tareaId.toString() : null)
+    const [usuariosList, setUsuariosList] = useState(initialUsuarios)
+    const [beneficiarioSelect, setBeneficiarioSelect] = useState<string>("_ninguno_")
+    const [beneficiarioLibre, setBeneficiarioLibre] = useState<string>("")
+    const [pagadoBeneficiario, setPagadoBeneficiario] = useState<boolean>(false)
 
     const [formData, setFormData] = useState({
         monto: "",
@@ -71,16 +77,46 @@ export function ToolGastoRegistry({
     const fileInputRef = useRef<HTMLInputElement>(null)
     const supabase = createClient()
 
+    // Cargar ayudantes/trabajadores si no vinieron por prop
+    useEffect(() => {
+        if (initialUsuarios.length > 0) {
+            setUsuariosList(initialUsuarios)
+            return
+        }
+        if (userRole === 'admin' || userRole === 'supervisor') {
+            const loadWorkers = async () => {
+                const { data } = await supabase
+                    .from('usuarios')
+                    .select('id, email, nombre, rol, color_perfil')
+                    .in('rol', ['trabajador', 'supervisor'])
+                    .order('nombre')
+                if (data) setUsuariosList(data)
+            }
+            loadWorkers()
+        }
+    }, [initialUsuarios, userRole])
+
     // Precargar datos si estamos en modo edición
     useEffect(() => {
         if (editData) {
             setFormData({
-                monto: editData.monto.toString(),
+                monto: Math.round(editData.monto).toString(),
                 descripcion: editData.descripcion,
                 fecha_gasto: editData.fecha.split("T")[0],
                 tipo_gasto: (editData.detalle_tipo || 'material') as any
             })
             setSelectedTareaId(editData.id_tarea.toString())
+            if (editData.beneficiario_id) {
+                setBeneficiarioSelect(editData.beneficiario_id)
+                setBeneficiarioLibre("")
+            } else if (editData.beneficiario_nombre) {
+                setBeneficiarioSelect("_otro_")
+                setBeneficiarioLibre(editData.beneficiario_nombre)
+            } else {
+                setBeneficiarioSelect("_ninguno_")
+                setBeneficiarioLibre("")
+            }
+            setPagadoBeneficiario(Boolean(editData.pagado_beneficiario))
             setPaso('confirmacion')
         }
     }, [editData])
@@ -235,15 +271,30 @@ export function ToolGastoRegistry({
                 ? generarUrlProcesada(comprobanteUrl, modoImagen)
                 : null
 
+            const finalTipo = comprobanteUrl ? "material" : formData.tipo_gasto
+            const esManoDeObra = finalTipo === "mano_de_obra"
+            const chosenWorker = esManoDeObra && beneficiarioSelect !== "_ninguno_" && beneficiarioSelect !== "_otro_"
+                ? usuariosList.find(u => u.id === beneficiarioSelect)
+                : undefined
+            const finalBeneficiarioId = chosenWorker ? chosenWorker.id : null
+            const finalBeneficiarioNombre = esManoDeObra
+                ? (chosenWorker
+                    ? (chosenWorker.nombre?.trim() || chosenWorker.email?.split('@')[0] || null)
+                    : (beneficiarioSelect === "_otro_" && beneficiarioLibre.trim() ? beneficiarioLibre.trim() : null))
+                : null
+
             const gastoData = {
                 id: realId,
                 id_tarea: taskToUse,
-                monto: parseFloat(formData.monto),
+                monto: Math.round(Number(formData.monto)),
                 descripcion: formData.descripcion,
                 fecha_gasto: formData.fecha_gasto,
                 id_usuario: userId,
                 liquidado: false,
-                tipo_gasto: comprobanteUrl ? "material" : formData.tipo_gasto,
+                tipo_gasto: finalTipo,
+                beneficiario_id: finalBeneficiarioId,
+                beneficiario_nombre: finalBeneficiarioNombre,
+                pagado_beneficiario: esManoDeObra ? pagadoBeneficiario : false,
                 comprobante_url: comprobanteUrl,
                 imagen_procesada_url: finalImagenProcesadaUrl
             }
@@ -262,6 +313,9 @@ export function ToolGastoRegistry({
                 fecha_gasto: new Date().toISOString().split("T")[0],
                 tipo_gasto: "material"
             })
+            setBeneficiarioSelect("_ninguno_")
+            setBeneficiarioLibre("")
+            setPagadoBeneficiario(false)
             setComprobanteUrl(null)
             setImagenProcesadaUrl(null)
             setPreviewUrl(null)
@@ -416,10 +470,12 @@ export function ToolGastoRegistry({
                                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Monto ($)</Label>
                                 <Input
                                     type="number"
+                                    step="1"
+                                    min="1"
                                     value={formData.monto}
                                     onChange={(e) => setFormData({ ...formData, monto: e.target.value })}
                                     className="h-12 rounded-2xl border-border/50 bg-background/50 text-xl font-black focus:ring-violet-500/30 text-foreground"
-                                    placeholder="0.00"
+                                    placeholder="0"
                                 />
                             </div>
                              <div className="space-y-1.5">
@@ -452,6 +508,66 @@ export function ToolGastoRegistry({
                                     </SelectContent>
                                 </Select>
                             </div>
+
+                            {!comprobanteUrl && formData.tipo_gasto === "mano_de_obra" && (
+                                <div className="sm:col-span-2 space-y-3 p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800">
+                                    <div className="space-y-1.5">
+                                        <Label className="text-[10px] font-black uppercase tracking-widest text-zinc-500 ml-1">
+                                            a quien se paga / ayudante (opcional)
+                                        </Label>
+                                        <Select
+                                            value={beneficiarioSelect}
+                                            onValueChange={(val) => {
+                                                setBeneficiarioSelect(val)
+                                                if (val !== "_ninguno_" && val !== "_otro_") {
+                                                    const w = usuariosList.find(u => u.id === val)
+                                                    const wName = w?.nombre?.trim() || w?.email?.split('@')[0]
+                                                    if (wName && !formData.descripcion.trim()) {
+                                                        setFormData(prev => ({ ...prev, descripcion: `mano de obra - ${wName.toLowerCase()}` }))
+                                                    }
+                                                }
+                                            }}
+                                        >
+                                            <SelectTrigger className="h-10 rounded-xl bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-xs font-medium">
+                                                <SelectValue placeholder="sin especificar (registro rapido)" />
+                                            </SelectTrigger>
+                                            <SelectContent className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 max-h-60">
+                                                <SelectItem value="_ninguno_" className="text-xs text-zinc-500">
+                                                    sin especificar (registro rapido)
+                                                </SelectItem>
+                                                {usuariosList.map(u => (
+                                                    <SelectItem key={u.id} value={u.id} className="text-xs font-medium">
+                                                        {u.nombre?.trim() || u.email?.split('@')[0] || 'sin nombre'}
+                                                    </SelectItem>
+                                                ))}
+                                                <SelectItem value="_otro_" className="text-xs font-bold text-violet-600 dark:text-violet-400">
+                                                    + otro (escribir nombre)
+                                                </SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+
+                                    {beneficiarioSelect === "_otro_" && (
+                                        <Input
+                                            value={beneficiarioLibre}
+                                            onChange={(e) => setBeneficiarioLibre(e.target.value)}
+                                            placeholder="ej: carlos pintor"
+                                            className="h-9 rounded-xl bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-xs"
+                                        />
+                                    )}
+
+                                    <div className="flex items-center justify-between pt-1">
+                                        <Label htmlFor="pagado-ayudante" className="text-xs font-medium text-zinc-600 dark:text-zinc-300 cursor-pointer">
+                                            ¿ya se le pago al ayudante?
+                                        </Label>
+                                        <Switch
+                                            id="pagado-ayudante"
+                                            checked={pagadoBeneficiario}
+                                            onCheckedChange={setPagadoBeneficiario}
+                                        />
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         <div className="space-y-1.5 focus-within:ring-violet-500/30 transition-all">

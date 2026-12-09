@@ -7,9 +7,12 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDateTime } from "@/lib/utils"
 import Link from "next/link"
-import { Search, Calendar, Trash2, Copy, MoreVertical, Loader2, Pencil } from "lucide-react"
+import { Search, Calendar, Trash2, Copy, MoreVertical, Loader2, Pencil, CalendarPlus } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import QuickTaskPlanner, { UsuarioSimple } from "@/components/tasks/quick-task-planner"
+import { VisitaItem } from "@/app/dashboard/tareas/visitas-actions"
 import { toast } from "sonner"
 import { deleteTask, cloneTask } from "@/app/dashboard/tareas/actions"
 import {
@@ -56,9 +59,10 @@ interface TaskListProps {
   userRole: string
   currentUserEmail?: string
   supervisoresMap?: Record<string, { nombre?: string; color_perfil?: string }>
+  usuariosDisponibles?: UsuarioSimple[]
 }
 
-export function TaskList({ tasks, userRole, currentUserEmail, supervisoresMap }: TaskListProps) {
+export function TaskList({ tasks, userRole, currentUserEmail, supervisoresMap, usuariosDisponibles = [] }: TaskListProps) {
   const router = useRouter()
   const [searchTerm, setSearchTerm] = useState("")
   const [taskInAction, setTaskInAction] = useState<number | null>(null)
@@ -68,6 +72,10 @@ export function TaskList({ tasks, userRole, currentUserEmail, supervisoresMap }:
   // Estado para el diálogo de clonado rápido
   const [clonarDialogOpen, setClonarDialogOpen] = useState(false)
   const [selectedTaskIdForClone, setSelectedTaskIdForClone] = useState<number | null>(null)
+
+  // Estado para el programador multi-dia desde tabla/tarjeta
+  const [plannerTask, setPlannerTask] = useState<Task | null>(null)
+  const canSchedule = userRole === "admin" || userRole === "supervisor"
 
   const filteredTasks = tasks.filter(
     (task) =>
@@ -207,6 +215,19 @@ export function TaskList({ tasks, userRole, currentUserEmail, supervisoresMap }:
     }
   }
 
+  // Helper para visitas futuras desde visitas_json o fecha_visita
+  const getVisitasInfo = (task: Task) => {
+    const rawVisitas: VisitaItem[] = Array.isArray((task as any).visitas_json) ? (task as any).visitas_json : []
+    const hoyStr = new Date().toLocaleDateString('sv-SE')
+    const futuras = rawVisitas
+      .filter(v => v?.fecha && String(v.fecha).split(/[ T]/)[0] >= hoyStr)
+      .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))
+
+    const nextDate = futuras[0]?.fecha || task.fecha_visita || null
+    const extraCount = futuras.length > 1 ? futuras.length - 1 : 0
+    return { nextDate, extraCount, rawVisitas }
+  }
+
   return (
     <Card>
       <CardContent className="p-4">
@@ -286,7 +307,7 @@ export function TaskList({ tasks, userRole, currentUserEmail, supervisoresMap }:
                           </div>
                         )}
                       </div>
-                      <div className="flex justify-between items-center mt-4 pt-4 border-t text-sm">
+                      <div className="flex justify-between items-center mt-4 pt-4 border-t text-sm gap-2 flex-wrap">
                         <div className="flex items-center gap-2 flex-wrap">
                           <Badge className={getEstadoColor(task.id_estado_nuevo)}>
                             {task.estado_tarea?.toLowerCase()}
@@ -308,6 +329,32 @@ export function TaskList({ tasks, userRole, currentUserEmail, supervisoresMap }:
                           )}
                         </div>
 
+                        {(() => {
+                          const { nextDate, extraCount } = getVisitasInfo(task)
+                          const label = nextDate ? `${formatDateTime(nextDate)}${extraCount > 0 ? ` +${extraCount}` : ''}` : 'agendar'
+                          if (!canSchedule) {
+                            return nextDate ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                                <Calendar className="h-3 w-3" /> {label}
+                              </span>
+                            ) : null
+                          }
+                          return (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                setPlannerTask(task)
+                              }}
+                              className="h-7 rounded-full text-[11px] px-2.5 gap-1 border-violet-500/30 text-violet-700 dark:text-violet-300 hover:bg-violet-500/10"
+                            >
+                              <CalendarPlus className="h-3 w-3" />
+                              {label}
+                            </Button>
+                          )
+                        })()}
                       </div>
 
                       {/* Indicador de acción en proceso */}
@@ -386,14 +433,49 @@ export function TaskList({ tasks, userRole, currentUserEmail, supervisoresMap }:
                         </div>
                       </TableCell>
                       <TableCell className="px-2 py-3 whitespace-nowrap">
-                        {task.fecha_visita ? (
-                          <div className="flex items-center whitespace-nowrap">
-                            <Calendar className="mr-1 h-3.5 w-3.5 text-muted-foreground" />
-                            <span className="text-xs">{formatDateTime(task.fecha_visita)}</span>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">no programada</span>
-                        )}
+                        {(() => {
+                          const { nextDate, extraCount } = getVisitasInfo(task)
+                          if (!canSchedule) {
+                            return nextDate ? (
+                              <div className="flex items-center whitespace-nowrap">
+                                <Calendar className="mr-1 h-3.5 w-3.5 text-muted-foreground" />
+                                <span className="text-xs">{formatDateTime(nextDate)}</span>
+                                {extraCount > 0 && (
+                                  <Badge variant="secondary" className="ml-1.5 text-[10px] px-1.5 py-0 h-4">+{extraCount}</Badge>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">no programada</span>
+                            )
+                          }
+                          return (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                setPlannerTask(task)
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-left transition-colors hover:bg-violet-500/10 hover:text-violet-700 dark:hover:text-violet-300 group"
+                              title="asignar dias de visita"
+                            >
+                              {nextDate ? (
+                                <>
+                                  <Calendar className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
+                                  <span className="text-xs font-medium">{formatDateTime(nextDate)}</span>
+                                  {extraCount > 0 && (
+                                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">+{extraCount}</Badge>
+                                  )}
+                                </>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground group-hover:text-violet-600 dark:group-hover:text-violet-400">
+                                  <CalendarPlus className="h-3.5 w-3.5" />
+                                  agendar
+                                </span>
+                              )}
+                            </button>
+                          )
+                        })()}
                       </TableCell>
                       <TableCell className="px-3 py-3">
                         {(() => {
@@ -480,6 +562,43 @@ export function TaskList({ tasks, userRole, currentUserEmail, supervisoresMap }:
         onOpenChange={setClonarDialogOpen}
         onSuccess={handleCloneSuccess}
       />
+
+      {/* Dialogo Programador Multi-Dia directo desde Fecha de Visita */}
+      <Dialog open={Boolean(plannerTask)} onOpenChange={(open) => { if (!open) setPlannerTask(null) }}>
+        <DialogContent className="sm:max-w-[460px] p-0 overflow-hidden border-none bg-transparent shadow-none">
+          {plannerTask && (
+            <div className="bg-white dark:bg-zinc-950 rounded-3xl overflow-hidden shadow-2xl border border-zinc-200 dark:border-zinc-800">
+              <QuickTaskPlanner
+                tareaId={plannerTask.id}
+                tareaTitulo={plannerTask.titulo}
+                existingVisitas={
+                  Array.isArray((plannerTask as any).visitas_json) && (plannerTask as any).visitas_json.length > 0
+                    ? (plannerTask as any).visitas_json
+                    : (plannerTask.fecha_visita ? [{ fecha: String(plannerTask.fecha_visita).split(/[ T]/)[0] }] : [])
+                }
+                trabajadoresAsignados={
+                  Array.isArray((plannerTask as any).trabajadores_json)
+                    ? (plannerTask as any).trabajadores_json.map((tr: any) => ({
+                        id: tr.id,
+                        nombre: tr.nombre,
+                        email: tr.email,
+                        rol: tr.rol || "trabajador",
+                        color_perfil: tr.color_perfil
+                      }))
+                    : []
+                }
+                usuariosDisponibles={usuariosDisponibles}
+                saveMode="replace"
+                onSuccess={() => {
+                  setPlannerTask(null)
+                  router.refresh()
+                }}
+                onCancel={() => setPlannerTask(null)}
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </Card>
   )
 }

@@ -32,18 +32,20 @@ import { supabaseAdmin } from "@/lib/supabase-admin" // Direct fetch for catalog
 // getCatalogsForWizard returns { administradores, supervisores, trabajadores }. Missing Edificios linked to Admin.
 
 async function getFiltersCatalogs() {
-  const [admins, eds, sups, states] = await Promise.all([
+  const [admins, eds, sups, states, users] = await Promise.all([
     supabaseAdmin.from('administradores').select('id, nombre').eq('estado', 'activo').order('nombre'),
     supabaseAdmin.from('vista_edificios_completa').select('id, nombre, id_administrador').order('nombre'),
     supabaseAdmin.from('usuarios').select('id, email, nombre, code').eq('rol', 'supervisor'),
-    supabaseAdmin.from('estados_tareas').select('id, nombre, codigo').order('orden')
+    supabaseAdmin.from('estados_tareas').select('id, nombre, codigo').order('orden'),
+    supabaseAdmin.from('usuarios').select('id, email, nombre, rol, color_perfil').in('rol', ['trabajador', 'supervisor', 'admin']).order('nombre')
   ]);
 
   return {
     administradores: admins.data || [],
     edificios: eds.data || [],
     supervisores: sups.data || [],
-    estados: states.data || []
+    estados: states.data || [],
+    usuarios: users.data || []
   }
 }
 
@@ -108,7 +110,7 @@ export default async function TareasPage({ searchParams }: Props) {
     initialTareas = []
     initialCounts = { activas: 0, aprobadas: 0, enviadas: 0, finalizadas: 0, por_cobrar: 0, todas: 0 }
     recordatorios = []
-    catalogs = { administradores: [], edificios: [], supervisores: [], estados: [] }
+    catalogs = { administradores: [], edificios: [], supervisores: [], estados: [], usuarios: [] }
   }
 
   // 5. Render Client Component with Hydrated Data

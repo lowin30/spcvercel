@@ -29,6 +29,9 @@ export interface GastoEvent {
         icon: string;
         status_color: string;
     };
+    beneficiario_id?: string | null;
+    beneficiario_nombre?: string | null;
+    pagado_beneficiario?: boolean;
 }
 
 export interface ToolGastoPlatinumProps {
@@ -37,6 +40,13 @@ export interface ToolGastoPlatinumProps {
     mode?: ToolGastoMode;
     userRole?: 'admin' | 'supervisor' | 'trabajador';
     userId?: string;
+    usuariosDisponibles?: Array<{
+        id: string;
+        nombre?: string | null;
+        email?: string | null;
+        rol?: string | null;
+        color_perfil?: string | null;
+    }>;
     onSuccess?: () => void;
     showRegistryDefault?: boolean;
     editData?: GastoEvent | null;
