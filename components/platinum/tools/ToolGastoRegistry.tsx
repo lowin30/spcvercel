@@ -88,7 +88,7 @@ export function ToolGastoRegistry({
                 const { data } = await supabase
                     .from('usuarios')
                     .select('id, email, nombre, rol, color_perfil')
-                    .in('rol', ['trabajador', 'supervisor'])
+                    .in('rol', ['trabajador', 'supervisor', 'admin'])
                     .order('nombre')
                 if (data) setUsuariosList(data)
             }
@@ -118,6 +118,10 @@ export function ToolGastoRegistry({
             }
             setPagadoBeneficiario(Boolean(editData.pagado_beneficiario))
             setPaso('confirmacion')
+        } else {
+            setBeneficiarioSelect("_ninguno_")
+            setBeneficiarioLibre("")
+            setPagadoBeneficiario(false)
         }
     }, [editData])
 

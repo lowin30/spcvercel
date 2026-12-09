@@ -210,17 +210,17 @@ export function ToolGastoHistory({
                         </AccordionTrigger>
                         <AccordionContent className="pb-3 space-y-2">
                             {resumenAyudantes.map((item) => (
-                                <div key={item.nombre} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs">
+                                <div key={item.nombre} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs">
                                     <div className="min-w-0">
                                         <p className="font-bold text-zinc-900 dark:text-zinc-100 truncate lowercase">{item.nombre}</p>
                                         <p className="text-[10px] text-zinc-500">
                                             total: $ {Math.round(item.total).toLocaleString("es-AR")} · pagado: $ {Math.round(item.pagado).toLocaleString("es-AR")}
                                         </p>
                                     </div>
-                                    <div className="flex items-center gap-2 shrink-0">
+                                    <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-zinc-100 dark:border-zinc-900">
                                         {item.pendiente > 0 ? (
                                             <>
-                                                <span className="font-black text-amber-600 dark:text-amber-400">
+                                                <span className="font-black text-amber-600 dark:text-amber-400 whitespace-nowrap">
                                                     debe $ {Math.round(item.pendiente).toLocaleString("es-AR")}
                                                 </span>
                                                 <Button
@@ -228,7 +228,7 @@ export function ToolGastoHistory({
                                                     variant="outline"
                                                     disabled={batchLoadingKey === item.nombre}
                                                     onClick={() => handlePagarAyudanteBatch(item.nombre, item.pendienteIds)}
-                                                    className="h-7 px-2.5 text-[10px] font-bold rounded-lg border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
+                                                    className="h-7 px-2.5 text-[10px] font-bold rounded-lg border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 shrink-0"
                                                 >
                                                     {batchLoadingKey === item.nombre ? <Loader2 className="w-3 h-3 animate-spin" /> : "marcar pagado"}
                                                 </Button>
@@ -254,9 +254,9 @@ export function ToolGastoHistory({
                     return (
                         <div
                             key={gasto.event_id}
-                            className="group bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3 flex items-center justify-between gap-3 transition-all hover:border-violet-500/30 hover:shadow-sm"
+                            className="group bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-all hover:border-violet-500/30 hover:shadow-sm"
                         >
-                            <div className="flex items-center gap-3 min-w-0">
+                            <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                                 <div className={cn(
                                     "w-10 h-10 rounded-xl flex items-center justify-center shrink-0",
                                     gasto.detalle_tipo === 'material' ? "bg-blue-500/10 text-blue-600" : "bg-orange-500/10 text-orange-600"
@@ -318,10 +318,10 @@ export function ToolGastoHistory({
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-2">
-                                <div className="text-right shrink-0">
-                                    <p className="text-base font-black tracking-tight">$ {Math.round(gasto.monto).toLocaleString("es-AR")}</p>
-                                    <div className="flex items-center justify-end gap-1 mt-1">
+                            <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-zinc-100 dark:border-zinc-900/60 shrink-0">
+                                <div className="sm:text-right shrink-0 flex items-center sm:block gap-2">
+                                    <p className="text-base font-black tracking-tight whitespace-nowrap">$ {Math.round(gasto.monto).toLocaleString("es-AR")}</p>
+                                    <div className="flex items-center justify-end gap-1 sm:mt-1">
                                         {(gasto.comprobante_url || gasto.imagen_procesada_url) && (
                                             <a
                                                 href={gasto.imagen_procesada_url || gasto.comprobante_url || undefined}

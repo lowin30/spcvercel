@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { formatDateTime } from "@/lib/utils"
+import { formatDate } from "@/lib/utils"
 import Link from "next/link"
 import { Search, Calendar, Trash2, Copy, MoreVertical, Loader2, Pencil, CalendarPlus } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -324,14 +324,14 @@ export function TaskList({ tasks, userRole, currentUserEmail, supervisoresMap, u
                           )}
                           {(task as any).pagada && (task as any).fecha_pago && (
                             <Badge variant="outline" className="border-emerald-500/50 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 text-xs px-2 py-0.5 font-semibold">
-                              ✓ cobrada el {formatDateTime((task as any).fecha_pago)}
+                              ✓ cobrada el {formatDate((task as any).fecha_pago)}
                             </Badge>
                           )}
                         </div>
 
                         {(() => {
                           const { nextDate, extraCount } = getVisitasInfo(task)
-                          const label = nextDate ? `${formatDateTime(nextDate)}${extraCount > 0 ? ` +${extraCount}` : ''}` : 'agendar'
+                          const label = nextDate ? `${formatDate(nextDate)}${extraCount > 0 ? ` +${extraCount}` : ''}` : 'agendar'
                           if (!canSchedule) {
                             return nextDate ? (
                               <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
@@ -380,7 +380,7 @@ export function TaskList({ tasks, userRole, currentUserEmail, supervisoresMap, u
             <colgroup>
               <col className="w-auto" />
               <col className="w-24" />
-              <col className="w-32" />
+              <col className="w-36" />
               <col className="w-36" />
               {userRole === "admin" && <col className="w-24" />}
             </colgroup>
@@ -427,7 +427,7 @@ export function TaskList({ tasks, userRole, currentUserEmail, supervisoresMap, u
                           )}
                           {(task as any).pagada && (task as any).fecha_pago && (
                             <Badge variant="outline" className="border-emerald-500/50 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 text-[10px] px-1.5 py-0.5 font-semibold">
-                              ✓ cobrada el {formatDateTime((task as any).fecha_pago)}
+                              ✓ cobrada el {formatDate((task as any).fecha_pago)}
                             </Badge>
                           )}
                         </div>
@@ -439,7 +439,7 @@ export function TaskList({ tasks, userRole, currentUserEmail, supervisoresMap, u
                             return nextDate ? (
                               <div className="flex items-center whitespace-nowrap">
                                 <Calendar className="mr-1 h-3.5 w-3.5 text-muted-foreground" />
-                                <span className="text-xs">{formatDateTime(nextDate)}</span>
+                                <span className="text-xs">{formatDate(nextDate)}</span>
                                 {extraCount > 0 && (
                                   <Badge variant="secondary" className="ml-1.5 text-[10px] px-1.5 py-0 h-4">+{extraCount}</Badge>
                                 )}
@@ -462,7 +462,7 @@ export function TaskList({ tasks, userRole, currentUserEmail, supervisoresMap, u
                               {nextDate ? (
                                 <>
                                   <Calendar className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
-                                  <span className="text-xs font-medium">{formatDateTime(nextDate)}</span>
+                                  <span className="text-xs font-medium">{formatDate(nextDate)}</span>
                                   {extraCount > 0 && (
                                     <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">+{extraCount}</Badge>
                                   )}
@@ -565,7 +565,7 @@ export function TaskList({ tasks, userRole, currentUserEmail, supervisoresMap, u
 
       {/* Dialogo Programador Multi-Dia directo desde Fecha de Visita */}
       <Dialog open={Boolean(plannerTask)} onOpenChange={(open) => { if (!open) setPlannerTask(null) }}>
-        <DialogContent className="sm:max-w-[460px] p-0 overflow-hidden border-none bg-transparent shadow-none">
+        <DialogContent className="w-[95vw] sm:max-w-[460px] p-0 overflow-hidden border-none bg-transparent shadow-none">
           {plannerTask && (
             <div className="bg-white dark:bg-zinc-950 rounded-3xl overflow-hidden shadow-2xl border border-zinc-200 dark:border-zinc-800">
               <QuickTaskPlanner

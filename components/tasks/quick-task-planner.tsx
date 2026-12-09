@@ -1,18 +1,18 @@
 "use client"
 
-import React, { useState, useMemo } from "react"
+import React, { useState, useMemo, useEffect } from "react"
 import { format, parseISO, startOfToday } from "date-fns"
 import { es } from "date-fns/locale"
 import {
     Calendar as CalendarIcon,
-    User,
     Loader2,
     CalendarPlus,
     Users,
     CheckCircle2,
     Briefcase,
     StickyNote,
-    Search
+    Search,
+    X
 } from "lucide-react"
 import { Calendar } from "@/components/ui/calendar"
 import { Button } from "@/components/ui/button"
@@ -53,6 +53,8 @@ interface QuickTaskPlannerProps {
     initialDates?: Date[]
     /** 'replace' actualiza visitas_json completo de la tarea; 'append' suma las fechas seleccionadas */
     saveMode?: 'replace' | 'append'
+    /** Si true, se renderiza embebido dentro de otro scroll container (ej. Drawer movil) */
+    embedded?: boolean
     onSuccess?: () => void
     onCancel?: () => void
 }
@@ -72,6 +74,7 @@ export default function QuickTaskPlanner({
     availableTasks = [],
     initialDates,
     saveMode = 'replace',
+    embedded = false,
     onSuccess,
     onCancel
 }: QuickTaskPlannerProps) {
@@ -108,9 +111,31 @@ export default function QuickTaskPlanner({
     }, [initialDates, saveMode, effectiveVisitas])
 
     const [selectedDays, setSelectedDays] = useState<Date[]>(computedInitialDates)
+    const [visitasLocal, setVisitasLocal] = useState<VisitaItem[]>(effectiveVisitas)
     const [selectedUserId, setSelectedUserId] = useState<string>("_ninguno_")
     const [nota, setNota] = useState<string>("")
     const [isSaving, setIsSaving] = useState(false)
+
+    useEffect(() => {
+        setVisitasLocal(effectiveVisitas)
+    }, [effectiveVisitas])
+
+    const futureVisitasLocal = useMemo(() => {
+        const hoyStr = format(startOfToday(), "yyyy-MM-dd")
+        return visitasLocal
+            .map((v, idx) => ({ v, idx, fechaClean: String(v?.fecha || "").split(/[ T]/)[0] }))
+            .filter(item => item.fechaClean >= hoyStr && /^\d{4}-\d{2}-\d{2}$/.test(item.fechaClean))
+            .sort((a, b) => a.fechaClean.localeCompare(b.fechaClean))
+    }, [visitasLocal])
+
+    const handleRemoveVisitaChip = (originalIdx: number, fechaClean: string) => {
+        const nextList = visitasLocal.filter((_, idx) => idx !== originalIdx)
+        setVisitasLocal(nextList)
+        const stillHasDate = nextList.some(v => String(v?.fecha || "").split(/[ T]/)[0] === fechaClean)
+        if (!stillHasDate) {
+            setSelectedDays(prev => prev.filter(d => format(d, "yyyy-MM-dd") !== fechaClean))
+        }
+    }
 
     // Unificar usuarios disponibles: priorizar cuadrilla de la tarea, luego el resto (trabajadores/supervisores/admin)
     const listaPersonas = useMemo(() => {
@@ -175,20 +200,71 @@ export default function QuickTaskPlanner({
                     nota: cleanNota,
                 })
             } else {
-                // Conservar visitas pasadas (si existieran) + mapear los dias seleccionados preservando info previa si no se sobreescribe
+                // Conservar visitas pasadas y preservar entradas existentes sin pisar a otras personas
                 const hoyStr = format(startOfToday(), "yyyy-MM-dd")
-                const pastVisitas = effectiveVisitas.filter(v => String(v.fecha).split(/[ T]/)[0] < hoyStr)
+                const pastVisitas = visitasLocal.filter(v => String(v.fecha).split(/[ T]/)[0] < hoyStr)
 
-                const newFutureVisitas: VisitaItem[] = formattedDates.map(fechaStr => {
-                    const prev = effectiveVisitas.find(v => String(v.fecha).split(/[ T]/)[0] === fechaStr)
-                    if (prev && !chosenPersonId && !cleanNota) {
-                        return prev
+                const newFutureVisitas: VisitaItem[] = []
+                formattedDates.forEach(fechaStr => {
+                    const existingOnDate = visitasLocal.filter(v => String(v.fecha).split(/[ T]/)[0] === fechaStr)
+
+                    if (existingOnDate.length === 0) {
+                        newFutureVisitas.push({
+                            fecha: fechaStr,
+                            id_usuario: chosenPersonId,
+                            nombre_usuario: chosenPersonName,
+                            nota: cleanNota,
+                        })
+                        return
                     }
-                    return {
-                        fecha: fechaStr,
-                        id_usuario: chosenPersonId || prev?.id_usuario || null,
-                        nombre_usuario: chosenPersonName || prev?.nombre_usuario || null,
-                        nota: cleanNota || prev?.nota || null,
+
+                    if (!chosenPersonId && !cleanNota) {
+                        newFutureVisitas.push(...existingOnDate)
+                        return
+                    }
+
+                    const bareIdx = existingOnDate.findIndex(v => !v.id_usuario && !v.nombre_usuario && !v.nota)
+                    if (bareIdx !== -1) {
+                        existingOnDate.forEach((item, idx) => {
+                            if (idx === bareIdx) {
+                                newFutureVisitas.push({
+                                    fecha: fechaStr,
+                                    id_usuario: chosenPersonId,
+                                    nombre_usuario: chosenPersonName,
+                                    nota: cleanNota,
+                                })
+                            } else {
+                                newFutureVisitas.push(item)
+                            }
+                        })
+                        return
+                    }
+
+                    const samePersonIdx = chosenPersonId
+                        ? existingOnDate.findIndex(v => v.id_usuario === chosenPersonId)
+                        : -1
+
+                    if (samePersonIdx !== -1) {
+                        existingOnDate.forEach((item, idx) => {
+                            if (idx === samePersonIdx) {
+                                newFutureVisitas.push({
+                                    ...item,
+                                    nota: cleanNota || item.nota || null,
+                                })
+                            } else {
+                                newFutureVisitas.push(item)
+                            }
+                        })
+                    } else {
+                        newFutureVisitas.push(...existingOnDate)
+                        if (chosenPersonId || cleanNota) {
+                            newFutureVisitas.push({
+                                fecha: fechaStr,
+                                id_usuario: chosenPersonId,
+                                nombre_usuario: chosenPersonName,
+                                nota: cleanNota,
+                            })
+                        }
                     }
                 })
 
@@ -216,11 +292,20 @@ export default function QuickTaskPlanner({
     const necesitaElegirTarea = !initialTareaId && availableTasks.length > 0
 
     return (
-        <div className="flex flex-col h-full max-h-[88vh] bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+        <div
+            data-vaul-no-drag
+            className={cn(
+                "flex flex-col bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100",
+                embedded ? "w-full" : "h-full max-h-[88vh]"
+            )}
+        >
             {/* Header Platinum */}
-            <div className="p-3 sm:p-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 sticky top-0 z-10">
+            <div className={cn(
+                "p-3 sm:p-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 sticky top-0 z-10",
+                !embedded && "pr-10"
+            )}>
                 <div className="flex items-center gap-3">
-                    <div className="bg-violet-600/10 dark:bg-violet-500/20 p-2 rounded-xl text-violet-600 dark:text-violet-400">
+                    <div className="bg-violet-600/10 dark:bg-violet-500/20 p-2 rounded-xl text-violet-600 dark:text-violet-400 shrink-0">
                         <CalendarPlus className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
@@ -232,7 +317,7 @@ export default function QuickTaskPlanner({
                 </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div className={cn("space-y-4", embedded ? "p-3 sm:p-4" : "flex-1 overflow-y-auto p-4")}>
                 {/* Selector de Tarea (solo cuando viene desde Agenda sin tarea fija) */}
                 {necesitaElegirTarea && (
                     <section className="space-y-2">
@@ -272,6 +357,39 @@ export default function QuickTaskPlanner({
                     </section>
                 )}
 
+                {/* Visitas ya cargadas (modo replace: visibles y removibles por persona) */}
+                {saveMode === 'replace' && futureVisitasLocal.length > 0 && (
+                    <section className="space-y-1.5">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500 block">
+                            visitas programadas ({futureVisitasLocal.length})
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                            {futureVisitasLocal.map(({ v, idx, fechaClean }) => {
+                                const fechaCorta = format(parseISO(`${fechaClean}T12:00:00`), "d MMM", { locale: es })
+                                return (
+                                    <span
+                                        key={`${fechaClean}-${v.id_usuario || "none"}-${idx}`}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] bg-violet-50 dark:bg-violet-950/40 text-violet-900 dark:text-violet-200 border border-violet-200 dark:border-violet-800/70"
+                                    >
+                                        <span className="font-bold">{fechaCorta}</span>
+                                        {v.nombre_usuario && (
+                                            <span className="text-zinc-600 dark:text-zinc-300 truncate max-w-[100px]">· {v.nombre_usuario}</span>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => handleRemoveVisitaChip(idx, fechaClean)}
+                                            className="ml-0.5 text-zinc-400 hover:text-rose-600 transition-colors"
+                                            title="quitar esta visita"
+                                        >
+                                            <X className="w-3 h-3" />
+                                        </button>
+                                    </span>
+                                )
+                            })}
+                        </div>
+                    </section>
+                )}
+
                 {/* Calendario Multi-Dia */}
                 <section className="space-y-2">
                     <div className="flex items-center justify-between">
@@ -293,11 +411,16 @@ export default function QuickTaskPlanner({
                             onSelect={(days) => setSelectedDays(days || [])}
                             locale={es}
                             fromDate={startOfToday()}
-                            className="bg-transparent border-none w-full"
+                            className="bg-transparent border-none w-full p-1 sm:p-2"
                             classNames={{
-                                head_cell: "text-zinc-500 font-bold text-[10px] uppercase",
-                                cell: "text-center text-sm p-0 relative focus-within:relative focus-within:z-20",
-                                day: "h-10 w-10 p-0 font-normal aria-selected:opacity-100 hover:bg-violet-100 dark:hover:bg-violet-900/40 rounded-full transition-colors flex items-center justify-center mx-auto",
+                                months: "w-full",
+                                month: "w-full space-y-2",
+                                table: "w-full border-collapse",
+                                head_row: "flex w-full",
+                                head_cell: "text-zinc-500 font-bold text-[10px] uppercase flex-1 text-center py-1",
+                                row: "flex w-full mt-1",
+                                cell: "flex-1 flex items-center justify-center p-0.5 text-center text-sm relative focus-within:relative focus-within:z-20",
+                                day: "h-9 w-9 sm:h-10 sm:w-10 p-0 font-normal aria-selected:opacity-100 hover:bg-violet-100 dark:hover:bg-violet-900/40 rounded-full transition-colors flex items-center justify-center",
                                 day_selected: "bg-violet-600 text-white hover:bg-violet-700 hover:text-white focus:bg-violet-600 focus:text-white rounded-full shadow font-bold",
                                 day_today: "bg-zinc-200 dark:bg-zinc-800 text-zinc-950 dark:text-zinc-100 font-bold border border-violet-400/50",
                                 day_outside: "text-zinc-400 opacity-40",

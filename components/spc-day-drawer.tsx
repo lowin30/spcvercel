@@ -278,8 +278,9 @@ export default function SpcDayDrawer({ isOpen, onClose, date, eventos, catalogos
                             </div>
                         </>
                     ) : (
-                        <div className="h-full rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800">
+                        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800" data-vaul-no-drag>
                             <QuickTaskPlanner
+                                embedded
                                 tareaId={selectedTaskId}
                                 tareaTitulo={selectedTaskTitle}
                                 availableTasks={catalogos.tareas}

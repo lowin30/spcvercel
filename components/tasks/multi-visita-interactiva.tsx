@@ -172,7 +172,7 @@ export function MultiVisitaInteractiva({
 
             {canEdit && (
                 <Dialog open={isAdding} onOpenChange={setIsAdding}>
-                    <DialogContent className="sm:max-w-[460px] p-0 overflow-hidden border-none bg-transparent shadow-none">
+                    <DialogContent className="w-[95vw] sm:max-w-[460px] p-0 overflow-hidden border-none bg-transparent shadow-none">
                         <div className="bg-white dark:bg-zinc-950 rounded-3xl overflow-hidden shadow-2xl border border-zinc-200 dark:border-zinc-800">
                             <QuickTaskPlanner
                                 tareaId={tareaId}
