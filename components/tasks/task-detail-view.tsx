@@ -16,7 +16,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import Link from "next/link"
-import { ArrowLeft, CalendarDays, MapPin, AlertTriangle, Loader2, X, UserRound, UserPlus, Pencil, Receipt, Clock, Check } from "lucide-react";
+import { ArrowLeft, CalendarDays, MapPin, AlertTriangle, Loader2, X, UserRound, UserPlus, Pencil, Receipt, Clock, Check, Building2 } from "lucide-react";
+import { PhoneActions } from "@/components/phone-actions"
+import { NotasDepartamentoDialog } from "@/components/notas-departamento-dialog"
 import { DatePickerDiaSimple } from "@/components/date-picker-dia-simple"
 import { EstadoInteractivo } from "@/components/estado-interactivo"
 import { PrioridadInteractiva } from "@/components/prioridad-interactiva"
@@ -100,6 +102,9 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
     const [notasEdificioDialogOpen, setNotasEdificioDialogOpen] = useState(false)
     const [notasEdificioTemp, setNotasEdificioTemp] = useState("")
     const [guardandoNotasEdificio, setGuardandoNotasEdificio] = useState(false)
+    const [departamentosTarea, setDepartamentosTarea] = useState<any[]>(initialData.tarea?.departamentos_json || [])
+    const [deptoNotaActivo, setDeptoNotaActivo] = useState<{ id: number; codigo: string; notas?: string | null } | null>(null)
+    const [deptoNotaDialogOpen, setDeptoNotaDialogOpen] = useState(false)
     const [isLoading, setIsLoading] = useState(false)
 
     // Inline Edit State
@@ -113,6 +118,7 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
     useEffect(() => {
         if (initialData.tarea) {
             setTarea(initialData.tarea)
+            setDepartamentosTarea(initialData.tarea.departamentos_json || [])
             setTempTitle(initialData.tarea.titulo || "")
             setTempDesc(initialData.tarea.descripcion || "")
             setEsTareaFinalizada(isTaskFinished(initialData.tarea))
@@ -245,37 +251,182 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
         }
     };
 
-    const renderNotasEdificio = () => (
-        tarea.edificios?.notas ? (
-            <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3 shadow-sm dark:shadow-none animate-in fade-in zoom-in slide-in-from-top-4 duration-500 mb-2">
-                <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1.5">
-                            <div className="p-1 bg-red-100 dark:bg-red-900/50 rounded-md">
-                                <AlertTriangle className="h-4 w-4 text-red-600 dark:text-red-400 flex-shrink-0" />
-                            </div>
-                            <h3 className="text-xs font-bold text-red-700 dark:text-red-300 uppercase tracking-wider">NOTAS DEL EDIFICIO</h3>
+    const contactosList = Array.isArray(initialData.contactos) ? initialData.contactos : []
+    const contactosGlobales = contactosList.filter((c: any) => !c.departamento_id && c.numero)
+
+    const renderFichaLlegada = () => (
+        <Card className="border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-sm min-w-0 overflow-hidden">
+            <CardContent className="p-3 sm:p-4 space-y-2.5 min-w-0">
+                {/* Edificio + Direccion + Lapicito rojo discreto */}
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                    <Link
+                        href={tarea.edificios?.id ? `/dashboard/edificios/${tarea.edificios.id}` : "#"}
+                        className="flex items-start gap-2 min-w-0 flex-1 group"
+                    >
+                        <Building2 className="h-4 w-4 mt-0.5 text-primary shrink-0" />
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-primary transition-colors truncate">
+                                {tarea.edificios?.nombre || "Edificio no especificado"}
+                            </p>
+                            {tarea.edificios?.direccion && (
+                                <p className="text-xs text-muted-foreground truncate">
+                                    {tarea.edificios.direccion}
+                                </p>
+                            )}
                         </div>
-                        <p className="text-xs text-red-800/80 dark:text-red-200/80 whitespace-pre-line leading-relaxed pl-1">
+                    </Link>
+                    {tarea.edificios?.id && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                                setNotasEdificioTemp(tarea.edificios?.notas || "")
+                                setNotasEdificioDialogOpen(true)
+                            }}
+                            className="h-7 w-7 shrink-0 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
+                            title={tarea.edificios?.notas ? "Editar nota de atención del edificio" : "Agregar nota de atención del edificio"}
+                        >
+                            <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                    )}
+                </div>
+
+                {/* Nota roja de atencion del edificio (solo si existe) */}
+                {tarea.edificios?.notas && (
+                    <div className="rounded-lg border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/30 p-2.5 space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                            <AlertTriangle className="h-3.5 w-3.5 text-red-600 dark:text-red-400 shrink-0" />
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-red-700 dark:text-red-300">
+                                Atención edificio
+                            </span>
+                        </div>
+                        <p className="text-xs text-red-800 dark:text-red-200 whitespace-pre-line leading-relaxed">
                             {tarea.edificios.notas}
                         </p>
                     </div>
-                    <Button variant="ghost" size="sm" onClick={() => { setNotasEdificioTemp(tarea.edificios.notas || ""); setNotasEdificioDialogOpen(true); }} className="flex-shrink-0 h-8 px-2.5 text-red-600 hover:bg-red-500/20 rounded-lg">
-                        <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                </div>
-            </div>
-        ) : (
-            <Button variant="outline" size="sm" onClick={() => { setNotasEdificioTemp(""); setNotasEdificioDialogOpen(true); }} className="w-full h-10 text-xs text-muted-foreground border-dashed border-red-200 dark:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-950/20 hover:text-red-600 dark:hover:text-red-400 mb-2 rounded-xl">
-                <AlertTriangle className="h-3.5 w-3.5 mr-2" />
-                Agregar nota de advertencia al edificio
-            </Button>
-        )
+                )}
+
+                {/* Departamentos vinculados + Contactos + Nota roja de atencion */}
+                {departamentosTarea.length > 0 ? (
+                    <div className="space-y-2 pt-2 border-t border-zinc-200/80 dark:border-zinc-800 min-w-0">
+                        {departamentosTarea.map((dep: any) => {
+                            const depId = Number(dep.id_departamento ?? dep.id)
+                            const depCodigo = dep.codigo || String(depId)
+                            const telsDepto = contactosList.filter(
+                                (c: any) =>
+                                    c.numero &&
+                                    (Number(c.departamento_id) === depId ||
+                                        (dep.codigo && String(c.departamento || "").toLowerCase() === String(dep.codigo).toLowerCase()))
+                            )
+
+                            return (
+                                <div
+                                    key={depId}
+                                    className="rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-2.5 space-y-2 min-w-0"
+                                >
+                                    <div className="flex items-center justify-between gap-2 min-w-0">
+                                        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                                            <Badge variant="secondary" className="shrink-0 font-bold text-xs">
+                                                {depCodigo}
+                                            </Badge>
+                                            {dep.propietario && (
+                                                <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate">
+                                                    {dep.propietario}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() => {
+                                                setDeptoNotaActivo({ id: depId, codigo: depCodigo, notas: dep.notas })
+                                                setDeptoNotaDialogOpen(true)
+                                            }}
+                                            className="h-7 w-7 shrink-0 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
+                                            title={dep.notas ? `Editar nota de atención ${depCodigo}` : `Agregar nota de atención ${depCodigo}`}
+                                        >
+                                            <Pencil className="h-3.5 w-3.5" />
+                                        </Button>
+                                    </div>
+
+                                    {dep.notas && (
+                                        <div className="rounded-md border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/30 p-2 space-y-0.5 min-w-0">
+                                            <div className="flex items-center gap-1.5">
+                                                <AlertTriangle className="h-3.5 w-3.5 text-red-600 dark:text-red-400 shrink-0" />
+                                                <span className="text-[11px] font-bold uppercase tracking-wider text-red-700 dark:text-red-300">
+                                                    Atención {depCodigo}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs text-red-800 dark:text-red-200 whitespace-pre-line leading-relaxed">
+                                                {dep.notas}
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    {telsDepto.length > 0 ? (
+                                        <div className="space-y-1.5 min-w-0">
+                                            {telsDepto.map((tel: any) => (
+                                                <div
+                                                    key={tel.id}
+                                                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 rounded-md bg-white dark:bg-zinc-950 border border-zinc-200/70 dark:border-zinc-800 px-2.5 py-2 min-w-0"
+                                                >
+                                                    <div className="flex items-center gap-1.5 min-w-0">
+                                                        <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                                                            {tel.nombre_contacto || "Contacto"}
+                                                        </span>
+                                                        {tel.relacion && (
+                                                            <span className="text-[11px] text-muted-foreground truncate">
+                                                                · {tel.relacion}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <PhoneActions numero={tel.numero} nombre={tel.nombre_contacto} showCallLabel />
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <p className="text-[11px] text-muted-foreground italic">
+                                            Sin teléfonos cargados para {depCodigo}
+                                        </p>
+                                    )}
+                                </div>
+                            )
+                        })}
+                    </div>
+                ) : (
+                    <div className="pt-2 border-t border-zinc-200/80 dark:border-zinc-800 text-xs text-muted-foreground">
+                        Sin departamento asignado todavía.
+                    </div>
+                )}
+
+                {/* Contactos generales del edificio (ej: porteria/admin) */}
+                {contactosGlobales.length > 0 && (
+                    <div className="space-y-1.5 pt-2 border-t border-zinc-200/80 dark:border-zinc-800 min-w-0">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            Contactos del edificio
+                        </span>
+                        {contactosGlobales.map((tel: any) => (
+                            <div
+                                key={tel.id}
+                                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 rounded-md bg-zinc-50 dark:bg-zinc-900/50 border border-zinc-200/70 dark:border-zinc-800 px-2.5 py-2 min-w-0"
+                            >
+                                <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                                    {tel.nombre_contacto || "Contacto"}
+                                </span>
+                                <PhoneActions numero={tel.numero} nombre={tel.nombre_contacto} showCallLabel />
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </CardContent>
+        </Card>
     );
 
     return (
-        <div className="container mx-auto py-6 space-y-8">
-            <div className="flex justify-between items-center mb-6">
+        <div className="w-full max-w-full min-w-0 py-2 sm:py-4 space-y-3 sm:space-y-4">
+            <div className="flex justify-between items-center">
                 <Button variant="ghost" asChild>
                     <Link href="/dashboard/tareas">
                         <ArrowLeft className="mr-2 h-4 w-4" />
@@ -284,15 +435,15 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
                 </Button>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-start min-w-0">
 
                 {/* COLUMNA IZQUIERDA: Narrativa, Finanzas y Operación (65%) */}
-                <div className="lg:col-span-8 space-y-6">
+                <div className="lg:col-span-8 space-y-3 sm:space-y-4 min-w-0">
 
                     {/* ISLA 1: Cabecera Crítica (Glassmorphism) */}
-                    <Card className="border shadow-sm bg-card/40 backdrop-blur-md overflow-visible relative z-10">
-                        <CardHeader className="pb-4">
-                            <div className="flex flex-col sm:flex-row items-start justify-between space-y-3 sm:space-y-0 relative z-20">
+                    <Card className="border border-zinc-200 dark:border-zinc-800 shadow-sm bg-white dark:bg-zinc-950 overflow-visible relative z-10 min-w-0">
+                        <CardHeader className="p-3 sm:p-4">
+                            <div className="flex flex-col sm:flex-row items-start justify-between gap-2.5 relative z-20 min-w-0">
                                 <div>
                                     {isEditingTitle && (esAdmin || esSupervisor) ? (
                                         <div className="flex items-center gap-2 mb-2">
@@ -367,15 +518,13 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
                         </CardHeader>
                     </Card>
 
-                    {/* Notas de Advertencia del Edificio - SOLO MOVIL (entre tarjeta de título y tarjeta de descripción) */}
-                    <div className="block lg:hidden">
-                        {renderNotasEdificio()}
-                    </div>
+                    {/* Ficha Rapida de Llegada: Edificio, Departamento, Contacto y Notas Rojas */}
+                    {renderFichaLlegada()}
 
                     {/* ISLA 2: Narrativa (Descripción + Bitácora) */}
                     <Card className="border shadow-sm bg-card/60 overflow-hidden">
                         <CardContent className="p-0">
-                            <div className="p-6">
+                            <div className="p-3 sm:p-4">
                                 <div className="flex flex-col mb-2 group">
                                     <div className="flex items-center gap-2">
                                         <h3 className="text-lg font-semibold">Descripción</h3>
@@ -455,9 +604,9 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
 
                     {/* ISLA 4: Ejecución Técnica (Tabs) */}
                     <Card className="border shadow-none bg-muted/10">
-                        <CardContent className="p-4 sm:p-6">
+                        <CardContent className="p-3 sm:p-4">
                             <Tabs defaultValue="gastos" className="w-full">
-                                <TabsList className="grid w-full grid-cols-2 rounded-2xl bg-muted/30 p-1 mb-6 border shadow-sm dark:shadow-none">
+                                <TabsList className="grid w-full grid-cols-2 rounded-xl bg-muted/40 p-1 mb-4 border shadow-sm dark:shadow-none">
                                     <TabsTrigger value="jornales" className="rounded-xl flex items-center gap-2 data-[state=active]:bg-background data-[state=active]:shadow-sm">
                                         <Clock className="h-4 w-4" />
                                         <span className="font-semibold">Jornales</span>
@@ -498,11 +647,11 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
                 </div>
 
                 {/* COLUMNA DERECHA: Logística y Herramientas (35% - Sticky) */}
-                <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
+                <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-24 min-w-0">
 
                     {/* Notas de Advertencia del Edificio - SOLO DESKTOP (en barra lateral) */}
                     <div className="hidden lg:block">
-                        {renderNotasEdificio()}
+                        {null}
                     </div>
 
                     {/* ISLA 5: Panel de Logística (Bento interno) */}
@@ -512,7 +661,7 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
                                 <MapPin className="h-4 w-4" /> Logística
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="p-5 space-y-6">
+                        <CardContent className="p-3 sm:p-4 space-y-4 min-w-0">
 
                             {/* Bento Item: Edificio */}
                             <div>
@@ -535,7 +684,9 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
                                     initialDepartamentos={tarea.departamentos_json}
                                     initialTelefonos={initialData.contactos}
                                     initialDepartamentosDisponibles={initialData.departamentosDisponibles}
-                                    onDepartamentosChange={() => { }}
+                                    onDepartamentosChange={(deps) => {
+                                        setDepartamentosTarea(deps)
+                                    }}
                                 />
                             </div>
 
@@ -706,6 +857,25 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
                 }}
                 onSuccess={() => refreshData()}
             />
+
+            {deptoNotaActivo && (
+                <NotasDepartamentoDialog
+                    open={deptoNotaDialogOpen}
+                    onOpenChange={setDeptoNotaDialogOpen}
+                    departamentoId={deptoNotaActivo.id}
+                    departamentoCodigo={deptoNotaActivo.codigo}
+                    initialNota={deptoNotaActivo.notas}
+                    onNotaGuardada={(nuevaNota) => {
+                        setDepartamentosTarea((prev: any[]) =>
+                            prev.map((d: any) =>
+                                Number(d.id_departamento ?? d.id) === deptoNotaActivo.id
+                                    ? { ...d, notas: nuevaNota }
+                                    : d
+                            )
+                        )
+                    }}
+                />
+            )}
 
             <ToolPBWrapper onPresupuestoCreado={() => refreshData()} />
             {esAdmin && <ToolPFWrapper onPresupuestoChange={() => refreshData()} userRol={userDetails?.rol} />}

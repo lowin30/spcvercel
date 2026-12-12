@@ -472,8 +472,8 @@ export async function getTareaDetail(id: string) {
             fetchUsuariosParaSelectores({ includeAdmins: true }).then(data => ({ data })),
 
             // Contexto de la tarea
-            supabaseAdmin.from("departamentos").select("id, codigo, propietario, edificio_id"),
-            supabaseAdmin.from("contactos").select("id, numero:telefono, nombre_contacto:nombreReal, departamento_id, id_padre"),
+            supabaseAdmin.from("departamentos").select("id, codigo, propietario, notas, edificio_id"),
+            supabaseAdmin.from("contactos").select("id, numero:telefono, nombre_contacto:nombreReal, nombre, relacion, es_principal, departamento_id, id_padre"),
 
             // Gastos directos - REFACTORIZADO para protocolo platinum v3.0 (transparencia total sin filtros de liquidacion)
             supabaseAdmin.from("gastos_tarea").select("*, usuarios!gastos_tarea_id_usuario_fkey(id, email, nombre, rol, color_perfil)").eq("id_tarea", tareaId).order("created_at", { ascending: false }),
@@ -556,22 +556,42 @@ export async function getTareaDetail(id: string) {
         // 6. FILTRADO DE CATÁLOGOS CONTEXTUALES
         const departamentosEdificio = depsDispRes.data?.filter(d => (d as any).edificio_id === tareaData.id_edificio) || [];
 
+        // Enriquecer departamentos_json de la tarea con notas y propietario actuales desde departamentos
+        const deptMap = new Map<number, any>();
+        (depsDispRes.data || []).forEach((d: any) => {
+            deptMap.set(Number(d.id), d);
+        });
+        if (Array.isArray(tareaData.departamentos_json)) {
+            tareaData.departamentos_json = tareaData.departamentos_json.map((d: any) => {
+                const depId = Number(d.id_departamento ?? d.id);
+                const depInfo = deptMap.get(depId);
+                return {
+                    ...d,
+                    id: String(depId),
+                    codigo: d.codigo || depInfo?.codigo || "",
+                    propietario: d.propietario ?? depInfo?.propietario ?? null,
+                    notas: depInfo?.notas ?? d.notas ?? null,
+                };
+            });
+        }
+
         // Obtener IDs de departamentos vinculados a la tarea para filtrado selectivo de teléfonos
-        const deptIdsVinculados = (tareaData.departamentos_json || []).map((d: any) => Number(d.id_departamento));
+        const deptIdsVinculados = (tareaData.departamentos_json || []).map((d: any) => Number(d.id_departamento ?? d.id));
 
-        const contactosEdificio = contactosRes.data?.filter(c => {
-            const contact = c as any;
-            const esMismoEdificio = contact.id_padre === tareaData.id_edificio;
+        const contactosEdificio = (contactosRes.data || [])
+            .filter(c => {
+                const contact = c as any;
+                const esDeDeptoVinculado = contact.departamento_id != null && deptIdsVinculados.includes(Number(contact.departamento_id));
+                const nombreVisible = (contact.nombre_contacto || contact.nombre || "").trim();
+                const esGlobalConIdentidad = contact.id_padre === tareaData.id_edificio && contact.departamento_id === null && nombreVisible !== "";
 
-            // Un contacto es pertinente si:
-            // 1. Pertenece a un departamento vinculado a la tarea
-            // 2. O es un contacto "global" (null) PERO tiene un nombre identificado (ej: Portería, Admin)
-            const tieneNombre = contact.nombre_contacto && contact.nombre_contacto.trim() !== "";
-            const esDeDeptoVinculado = deptIdsVinculados.includes(Number(contact.departamento_id));
-            const esGlobalConIdentidad = contact.departamento_id === null && tieneNombre;
-
-            return esMismoEdificio && (esDeDeptoVinculado || esGlobalConIdentidad);
-        }) || [];
+                return esDeDeptoVinculado || esGlobalConIdentidad;
+            })
+            .map((c: any) => ({
+                ...c,
+                nombre_contacto: c.nombre_contacto || c.nombre || "Contacto",
+            }))
+            .sort((a: any, b: any) => (b.es_principal ? 1 : 0) - (a.es_principal ? 1 : 0));
 
         // 7. HIDRATACIÓN ATÓMICA DEL SUPERVISOR (NEW - Modo Dios)
         let supervisorData = null;

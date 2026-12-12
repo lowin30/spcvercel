@@ -7,12 +7,13 @@ import { toast } from "sonner"
 interface PhoneActionsProps {
   numero: string
   nombre?: string
+  showCallLabel?: boolean
 }
 
-export function PhoneActions({ numero, nombre }: PhoneActionsProps) {
+export function PhoneActions({ numero, nombre, showCallLabel = false }: PhoneActionsProps) {
   // Limpiar número para WhatsApp (quitar + y caracteres no numéricos)
   const whatsappNumber = numero.replace(/\D/g, '')
-  const telNumber = numero
+  const telNumber = numero.replace(/[-\s]/g, '')
   
   const whatsappUrl = `https://wa.me/${whatsappNumber}`
   const telUrl = `tel:${telNumber}`
@@ -39,27 +40,30 @@ export function PhoneActions({ numero, nombre }: PhoneActionsProps) {
         href={whatsappUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-green-500/10 text-green-700 dark:text-green-400 hover:bg-green-500/20 border border-green-500/30 transition-all"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800/60 transition-colors tabular-nums"
         title={`Abrir WhatsApp wa.me a ${nombre || 'contacto'}`}
       >
-        <MessageCircle className="h-3.5 w-3.5 fill-green-600 text-green-600 dark:text-green-400 shrink-0" />
+        <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
         <span>{numero}</span>
       </a>
 
-      <Button 
-        size="sm" 
-        variant="ghost" 
-        className="h-6 w-6 p-0 hover:bg-slate-100 dark:hover:bg-zinc-800"
-        onClick={() => window.open(telUrl)}
+      <a
+        href={telUrl}
+        className={
+          showCallLabel
+            ? "inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-950/70 border border-blue-200 dark:border-blue-800/60 transition-colors"
+            : "inline-flex items-center justify-center h-7 w-7 rounded-md text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+        }
         title={`Llamar a ${nombre || 'contacto'}`}
       >
-        <Phone className="h-3.5 w-3.5" />
-      </Button>
+        <Phone className="h-3.5 w-3.5 shrink-0" />
+        {showCallLabel && <span>Llamar</span>}
+      </a>
       
       <Button 
         size="sm" 
         variant="ghost" 
-        className="h-6 w-6 p-0 hover:bg-slate-100 dark:hover:bg-zinc-800"
+        className="h-7 w-7 p-0 hover:bg-zinc-100 dark:hover:bg-zinc-800"
         onClick={copyToClipboard}
         title="Copiar número"
       >

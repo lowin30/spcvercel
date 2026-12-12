@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase-client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/use-toast"
-import { X, Phone, PlusCircle, Loader2, MessageSquare, Plus, Star } from "lucide-react"
+import { X, Phone, PlusCircle, Loader2, Pencil, Plus, Star } from "lucide-react"
 import { PhoneActions } from "@/components/phone-actions"
 import { NotasDepartamentoDialog } from "@/components/notas-departamento-dialog"
 import {
@@ -31,12 +31,15 @@ interface Departamento {
   id: string
   codigo: string
   propietario?: string
+  notas?: string | null
 }
 
 interface Telefono {
   id: string
   numero: string
   nombre_contacto?: string
+  relacion?: string
+  es_principal?: boolean
   departamento_id?: number
 }
 
@@ -70,7 +73,7 @@ export function DepartamentosInteractivos({
   const [dialogOpen, setDialogOpen] = useState(false)
   const [departamentoSeleccionado, setDepartamentoSeleccionado] = useState<string | null>(null)
   const [notasDialogOpen, setNotasDialogOpen] = useState(false)
-  const [departamentoNotasActivo, setDepartamentoNotasActivo] = useState<{ id: number; codigo: string } | null>(null)
+  const [departamentoNotasActivo, setDepartamentoNotasActivo] = useState<{ id: number; codigo: string; notas?: string | null } | null>(null)
 
   // Estados para crear nuevo departamento
   const [crearDepartamentoDialogOpen, setCrearDepartamentoDialogOpen] = useState(false)
@@ -597,12 +600,12 @@ export function DepartamentosInteractivos({
   // Sin departamentos
   if (departamentos.length === 0) {
     return (
-      <div className={`space - y - 2 ${className} `}>
+      <div className={`space-y-2 min-w-0 ${className || ''}`}>
         <div className="text-sm text-muted-foreground">No hay departamentos asignados</div>
 
         {/* Mostrar botones solo si es admin */}
         {userRole === "admin" && (
-          <div className="flex gap-2 mt-2">
+          <div className="flex flex-wrap gap-2 mt-2">
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>
                 <Button variant="outline" size="sm">
@@ -610,7 +613,7 @@ export function DepartamentosInteractivos({
                   Añadir Existente
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md rounded-lg">
                 <DialogHeader>
                   <DialogTitle>Añadir departamento</DialogTitle>
                   <DialogDescription>
@@ -622,7 +625,7 @@ export function DepartamentosInteractivos({
                     value={departamentoSeleccionado || ''}
                     onValueChange={(value) => setDepartamentoSeleccionado(value)}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full min-w-0 [&>span]:truncate">
                       <SelectValue placeholder="Seleccionar departamento" />
                     </SelectTrigger>
                     <SelectContent>
@@ -816,30 +819,32 @@ export function DepartamentosInteractivos({
 
   // Con departamentos
   return (
-    <div className={`space - y - 3 ${className} `}>
-      <div className="flex flex-wrap gap-2">
+    <div className={`space-y-3 min-w-0 ${className || ''}`}>
+      <div className="flex flex-wrap gap-1.5 min-w-0">
         {departamentos.map(dep => (
-          <Badge key={dep.id} variant="secondary" className="flex items-center text-sm gap-1">
-            {dep.codigo} {dep.propietario && `(${dep.propietario})`}
+          <Badge key={dep.id} variant="secondary" className="flex items-center text-xs sm:text-sm gap-1 max-w-full">
+            <span className="truncate">{dep.codigo} {dep.propietario && `(${dep.propietario})`}</span>
 
-            {/* Botón para ver/editar notas */}
+            {/* Botón para ver/editar nota de atención */}
             <button
+              type="button"
               onClick={() => {
-                setDepartamentoNotasActivo({ id: Number(dep.id), codigo: dep.codigo })
+                setDepartamentoNotasActivo({ id: Number(dep.id), codigo: dep.codigo, notas: dep.notas })
                 setNotasDialogOpen(true)
               }}
-              className="ml-1 rounded-full hover:bg-muted-foreground/20 p-0.5 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-              title={`Ver notas de ${dep.codigo} `}
+              className="ml-0.5 rounded-full hover:bg-red-500/15 p-0.5 text-red-600 dark:text-red-400 focus:outline-none"
+              title={`Nota de atención ${dep.codigo}`}
             >
-              <MessageSquare className="h-3 w-3" />
-              <span className="sr-only">Notas {dep.codigo}</span>
+              <Pencil className="h-3 w-3" />
+              <span className="sr-only">Nota de atención {dep.codigo}</span>
             </button>
 
             {/* Botón para eliminar (solo para admin) */}
             {userRole === "admin" && (
               <button
+                type="button"
                 onClick={() => eliminarDepartamento(dep.id)}
-                className="rounded-full focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                className="rounded-full hover:bg-muted-foreground/20 p-0.5 focus:outline-none"
                 disabled={isUpdating}
               >
                 <X className="h-3 w-3" />
@@ -858,7 +863,7 @@ export function DepartamentosInteractivos({
                   <PlusCircle className="h-3 w-3 mr-1" /> Añadir
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md rounded-lg">
                 <DialogHeader>
                   <DialogTitle>Añadir departamento</DialogTitle>
                   <DialogDescription>
@@ -870,7 +875,7 @@ export function DepartamentosInteractivos({
                     value={departamentoSeleccionado || ''}
                     onValueChange={(value) => setDepartamentoSeleccionado(value)}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full min-w-0 [&>span]:truncate">
                       <SelectValue placeholder="Seleccionar departamento" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1078,18 +1083,18 @@ export function DepartamentosInteractivos({
         if (telefonosFiltrados.length === 0) return null;
 
         return (
-          <div className="mt-2 space-y-1">
+          <div className="mt-2 space-y-1.5 min-w-0">
             <h4 className="text-xs font-medium text-muted-foreground">Teléfonos:</h4>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-1.5">
               {telefonosFiltrados.map(tel => (
-                <div key={tel.id} className="flex items-center justify-between gap-2 text-xs bg-muted px-2 py-1.5 rounded-md">
-                  <span className="font-medium text-foreground">
+                <div key={tel.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs bg-muted/60 dark:bg-zinc-900/60 border border-zinc-200/70 dark:border-zinc-800 px-2.5 py-2 rounded-lg min-w-0">
+                  <span className="font-medium text-foreground truncate">
                     {(() => {
                       const depCodigo = departamentos.find(d => Number(d.id) === tel.departamento_id)?.codigo
-                      return `${depCodigo ? `[${depCodigo}] ` : ''}${tel.nombre_contacto || 'Contacto'} `
+                      return `${depCodigo ? `[${depCodigo}] ` : ''}${tel.nombre_contacto || 'Contacto'}`
                     })()}
                   </span>
-                  <PhoneActions numero={tel.numero} nombre={tel.nombre_contacto} />
+                  <PhoneActions numero={tel.numero} nombre={tel.nombre_contacto} showCallLabel />
                 </div>
               ))}
             </div>
@@ -1104,8 +1109,22 @@ export function DepartamentosInteractivos({
           onOpenChange={setNotasDialogOpen}
           departamentoId={departamentoNotasActivo.id}
           departamentoCodigo={departamentoNotasActivo.codigo}
-          onNotaGuardada={() => {
-            // Opcional: recargar departamentos si necesario
+          initialNota={departamentoNotasActivo.notas}
+          onNotaGuardada={(nuevaNota) => {
+            setDepartamentos(prev =>
+              prev.map(d =>
+                Number(d.id) === departamentoNotasActivo.id
+                  ? { ...d, notas: nuevaNota }
+                  : d
+              )
+            )
+            onDepartamentosChange?.(
+              departamentos.map(d =>
+                Number(d.id) === departamentoNotasActivo.id
+                  ? { ...d, notas: nuevaNota }
+                  : d
+              )
+            )
           }}
         />
       )}

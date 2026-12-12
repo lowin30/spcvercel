@@ -14,15 +14,15 @@ import {
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
-import { Loader2, MessageSquare } from "lucide-react"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { AlertTriangle, Loader2 } from "lucide-react"
 
 interface NotasDepartamentoDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   departamentoId: number
   departamentoCodigo: string
-  onNotaGuardada?: () => void
+  initialNota?: string | null
+  onNotaGuardada?: (nuevaNota: string | null) => void
 }
 
 export function NotasDepartamentoDialog({
@@ -30,19 +30,19 @@ export function NotasDepartamentoDialog({
   onOpenChange,
   departamentoId,
   departamentoCodigo,
+  initialNota,
   onNotaGuardada
 }: NotasDepartamentoDialogProps) {
-  const [notaActual, setNotaActual] = useState("")
-  const [notasHistorial, setNotasHistorial] = useState<string[]>([])
+  const [notaActual, setNotaActual] = useState(initialNota || "")
   const [isLoading, setIsLoading] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
 
-  // Cargar notas existentes cuando se abre el dialog
   useEffect(() => {
     if (open && departamentoId) {
+      setNotaActual(initialNota || "")
       cargarNotas()
     }
-  }, [open, departamentoId])
+  }, [open, departamentoId, initialNota])
 
   const cargarNotas = async () => {
     setIsLoading(true)
@@ -55,14 +55,7 @@ export function NotasDepartamentoDialog({
         .single()
 
       if (error) throw error
-
-      if (data?.notas) {
-        // Separar por líneas que empiezan con fecha [DD/MM/YYYY]
-        const lineas = data.notas.split('\n\n').filter(l => l.trim())
-        setNotasHistorial(lineas)
-      } else {
-        setNotasHistorial([])
-      }
+      setNotaActual(data?.notas || "")
     } catch (error) {
       console.error("Error al cargar notas:", error)
     } finally {
@@ -71,50 +64,23 @@ export function NotasDepartamentoDialog({
   }
 
   const handleGuardar = async () => {
-    if (!notaActual.trim()) {
-      toast.error("Escribe una nota antes de guardar")
-      return
-    }
-
     setIsSaving(true)
     try {
       const supabase = createClient()
-      
-      // Formatear nueva nota con fecha
-      const fecha = new Date().toLocaleDateString('es-AR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
-      })
-      const nuevaNota = `[${fecha}] ${notaActual.trim()}`
+      const notaLimpia = notaActual.trim() || null
 
-      // Obtener notas actuales
-      const { data: currentData } = await supabase
-        .from("departamentos")
-        .select("notas")
-        .eq("id", departamentoId)
-        .single()
-
-      // Concatenar con historial
-      const notasActualizadas = currentData?.notas 
-        ? `${currentData.notas}\n\n${nuevaNota}`
-        : nuevaNota
-
-      // Guardar
       const { error } = await supabase
         .from("departamentos")
-        .update({ notas: notasActualizadas })
+        .update({ notas: notaLimpia })
         .eq("id", departamentoId)
 
       if (error) throw error
 
-      toast.success("Nota guardada exitosamente")
-      setNotaActual("")
-      cargarNotas()
-      
+      toast.success(notaLimpia ? "Nota de atención actualizada" : "Nota de atención eliminada")
       if (onNotaGuardada) {
-        onNotaGuardada()
+        onNotaGuardada(notaLimpia)
       }
+      onOpenChange(false)
     } catch (error) {
       console.error("Error al guardar nota:", error)
       toast.error("No se pudo guardar la nota")
@@ -125,86 +91,61 @@ export function NotasDepartamentoDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md rounded-lg">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <MessageSquare className="h-5 w-5" />
-            Notas del Departamento {departamentoCodigo}
+          <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
+            <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400 shrink-0" />
+            Nota de atención · Depto {departamentoCodigo}
           </DialogTitle>
-          <DialogDescription>
-            Registra cómo te atendieron en este departamento
+          <DialogDescription className="text-xs sm:text-sm">
+            Advertencia importante en rojo para quien visita este departamento (dejar vacío para quitar).
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          {/* Campo para nueva nota */}
-          <div>
-            <Label htmlFor="nueva-nota" className="text-sm font-medium">
-              Nueva nota
+        <div className="space-y-3 py-1">
+          <div className="space-y-1.5">
+            <Label htmlFor="nota-atencion-depto" className="text-xs sm:text-sm font-medium">
+              Nota de atención (opcional)
             </Label>
-            <Textarea
-              id="nueva-nota"
-              placeholder="Ej: Muy amable, nos atendió rápido y colaboró con todo..."
-              value={notaActual}
-              onChange={(e) => setNotaActual(e.target.value)}
-              rows={3}
-              className="mt-1"
-              disabled={isSaving}
-            />
+            {isLoading ? (
+              <div className="flex items-center justify-center py-6 text-xs text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                Cargando...
+              </div>
+            ) : (
+              <Textarea
+                id="nota-atencion-depto"
+                placeholder="Ej: Perro suelto, tocar timbre de arriba, solo atiende de tarde..."
+                value={notaActual}
+                onChange={(e) => setNotaActual(e.target.value)}
+                rows={4}
+                className="resize-none text-sm"
+                disabled={isSaving}
+              />
+            )}
           </div>
-
-          {/* Historial de notas */}
-          {notasHistorial.length > 0 && (
-            <div>
-              <Label className="text-sm font-medium mb-2 block">
-                Historial de notas
-              </Label>
-              <ScrollArea className="h-[150px] rounded-md border p-3">
-                {isLoading ? (
-                  <div className="flex items-center justify-center py-4">
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                    <span className="text-sm text-muted-foreground">Cargando...</span>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {notasHistorial.map((nota, index) => (
-                      <div 
-                        key={index} 
-                        className="text-sm p-2 bg-muted rounded-md"
-                      >
-                        {nota}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </ScrollArea>
-            </div>
-          )}
-
-          {!isLoading && notasHistorial.length === 0 && (
-            <p className="text-xs text-muted-foreground">
-              No hay notas registradas para este departamento
-            </p>
-          )}
         </div>
 
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setNotaActual("")
-              onOpenChange(false)
-            }}
-            disabled={isSaving}
-          >
-            Cerrar
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>
+            Cancelar
           </Button>
           <Button
             onClick={handleGuardar}
-            disabled={isSaving || !notaActual.trim()}
+            disabled={isSaving || isLoading}
+            className="bg-red-600 hover:bg-red-700 text-white"
           >
-            {isSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            Guardar Nota
+            {isSaving ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Guardando...
+              </>
+            ) : (
+              <>
+                <AlertTriangle className="mr-2 h-4 w-4" />
+                Guardar Nota
+              </>
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>
