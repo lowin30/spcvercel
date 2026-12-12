@@ -380,7 +380,7 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
     }
 
     return (
-        <div className="container mx-auto p-3 sm:p-4 space-y-4 overflow-x-hidden">
+        <div className="w-full max-w-full min-w-0 px-1 sm:px-0 py-1 space-y-4 overflow-x-hidden">
             <h1 className="text-xl sm:text-2xl font-bold mb-2 lowercase">crear nueva liquidacion de supervisor</h1>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">

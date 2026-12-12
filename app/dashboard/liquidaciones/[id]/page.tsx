@@ -79,7 +79,7 @@ export default async function SettlementPage({ params }: SettlementPageProps) {
   const totalATransferir = (liquidacion.ganancia_supervisor || 0) + totalReembolso
 
   return (
-    <div className="container mx-auto p-3 sm:p-4 space-y-4 overflow-x-hidden">
+    <div className="w-full max-w-full min-w-0 px-1 sm:px-0 py-1 space-y-4 overflow-x-hidden">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Button variant="ghost" size="sm" asChild className="px-2">

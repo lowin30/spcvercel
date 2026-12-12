@@ -329,15 +329,15 @@ export function LiquidacionesClientWrapper({
     }
 
     return (
-        <div className="container mx-auto p-3 sm:p-4 space-y-4 sm:space-y-6 pb-48 sm:pb-8 overflow-x-hidden">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="w-full max-w-full min-w-0 px-1 sm:px-0 py-1 space-y-4 pb-44 sm:pb-8 overflow-x-hidden">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between min-w-0">
                 <div className="space-y-1 min-w-0">
-                    <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-zinc-950 dark:text-white">liquidaciones <span className="text-zinc-500 font-serif italic">platinum</span></h1>
-                    <p className="text-zinc-500 text-xs sm:text-sm uppercase tracking-widest font-bold">
+                    <h1 className="text-xl sm:text-3xl font-black tracking-tight text-zinc-950 dark:text-white">liquidaciones <span className="text-zinc-500 font-serif italic">platinum</span></h1>
+                    <p className="text-zinc-500 text-[11px] sm:text-sm uppercase tracking-wider sm:tracking-widest font-bold break-words">
                         finanzas de supervisor y gestion de capital.
                     </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
                     {userRole === 'admin' && (
                         <Dialog open={isAdelantoOpen} onOpenChange={setIsAdelantoOpen}>
                             <DialogTrigger asChild>
@@ -372,11 +372,11 @@ export function LiquidacionesClientWrapper({
 
             {/* Accesos Rapidos por Supervisor (Platinum Pills) */}
             {userRole === 'admin' && supervisores.length > 0 && (
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 no-scrollbar">
-                    <span className="text-[10px] font-black uppercase text-zinc-400 shrink-0">supervisor:</span>
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 min-w-0">
+                    <span className="text-[10px] font-black uppercase text-zinc-400 mr-1">supervisor:</span>
                     <button
                         onClick={() => updateFilters('supervisor', '_todos_')}
-                        className={`px-3 py-1 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                        className={`px-2.5 py-1 rounded-xl text-[11px] font-bold transition-all ${
                             supervisorEmail === '_todos_'
                                 ? 'bg-zinc-950 text-white dark:bg-zinc-100 dark:text-zinc-950 shadow-sm ring-1 ring-zinc-800 dark:ring-zinc-200'
                                 : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800'
@@ -391,7 +391,7 @@ export function LiquidacionesClientWrapper({
                             <button
                                 key={s.id}
                                 onClick={() => updateFilters('supervisor', s.email)}
-                                className={`px-3 py-1 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                                className={`px-2.5 py-1 rounded-xl text-[11px] font-bold transition-all max-w-full truncate ${
                                     isSelected
                                         ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-zinc-950 shadow-sm ring-1 ring-emerald-600'
                                         : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800'
@@ -426,29 +426,29 @@ export function LiquidacionesClientWrapper({
                 </div>
 
                 {/* Filtros secundarios */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 min-w-0">
                     {userRole === 'admin' && (
-                        <div className="space-y-1.5">
+                        <div className="space-y-1.5 min-w-0">
                             <label className="text-[10px] font-black uppercase text-zinc-500 ml-1">filtrar por supervisor</label>
                             <Select value={supervisorEmail} onValueChange={(v) => updateFilters('supervisor', v)}>
-                                <SelectTrigger className="bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-zinc-950 dark:text-zinc-300 h-11 rounded-2xl">
+                                <SelectTrigger className="w-full min-w-0 [&>span]:truncate bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-zinc-950 dark:text-zinc-300 h-11 rounded-2xl">
                                     <SelectValue placeholder="todos los supervisores" />
                                 </SelectTrigger>
-                                <SelectContent className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
+                                <SelectContent className="max-w-[92vw] bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
                                     <SelectItem value="_todos_">todos los supervisores</SelectItem>
                                     {supervisores.map(s => (
                                         <SelectItem key={s.id} value={s.email}>
-                                            {s.nombre ? `${s.nombre} (${s.email})` : s.email}
+                                            {s.nombre || s.email}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
                         </div>
                     )}
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0">
                         <label className="text-[10px] font-black uppercase text-zinc-500 ml-1">estado de pago</label>
                         <Select value={estado} onValueChange={(v) => updateFilters('estado', v)}>
-                            <SelectTrigger className="bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-zinc-950 dark:text-zinc-300 h-11 rounded-2xl">
+                            <SelectTrigger className="w-full min-w-0 [&>span]:truncate bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-zinc-950 dark:text-zinc-300 h-11 rounded-2xl">
                                 <SelectValue placeholder="estado" />
                             </SelectTrigger>
                             <SelectContent className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800">
@@ -705,9 +705,9 @@ export function LiquidacionesClientWrapper({
                             const tareaCode = `TAR-${String(liq.id_tarea).padStart(5, '0')}`
 
                             return (
-                                <Card key={liq.id} className={`bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-800 transition-colors rounded-3xl overflow-hidden group ${selectedIds.includes(liq.id) ? 'ring-1 ring-emerald-500/30 border-emerald-500/20' : ''}`}>
-                                    <div className="p-3 sm:p-4 flex items-start gap-3">
-                                        <div className="pt-1">
+                                <Card key={liq.id} className={`bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-800 transition-colors rounded-2xl overflow-hidden group ${selectedIds.includes(liq.id) ? 'ring-1 ring-emerald-500/30 border-emerald-500/20' : ''}`}>
+                                    <div className="p-3 sm:p-4 flex items-start gap-2.5 sm:gap-3">
+                                        <div className="pt-0.5 shrink-0">
                                             <Checkbox 
                                                 checked={selectedIds.includes(liq.id)} 
                                                 onCheckedChange={(c) => toggleSelect(liq.id, c)}
@@ -715,44 +715,49 @@ export function LiquidacionesClientWrapper({
                                                 className="h-5 w-5 rounded-lg border-zinc-300 dark:border-zinc-700 data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
                                             />
                                         </div>
-                                        <div className="flex-1 min-w-0 space-y-3">
-                                            <div className="flex items-start justify-between gap-2">
-                                                <div className="min-w-0 flex-1">
-                                                    {/* Link directo a la tarea */}
-                                                    <Link
-                                                        href={`/dashboard/tareas/${liq.id_tarea}`}
-                                                        className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 hover:underline mb-1"
-                                                    >
-                                                        {tareaCode}
-                                                        <ExternalLink className="h-2.5 w-2.5" />
-                                                    </Link>
-                                                    <h3 className="font-bold text-zinc-950 dark:text-zinc-100 leading-tight">{liq.titulo_tarea || 'sin titulo'}</h3>
-                                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
-                                                        <span className="text-[10px] font-black text-zinc-400 uppercase tracking-tighter">{liq.code}</span>
-                                                        {/* Solo admin ve el codigo de factura */}
-                                                        {userRole === 'admin' && liq.code_factura && (
-                                                            <>
-                                                                <span className="text-zinc-300 dark:text-zinc-700">·</span>
-                                                                <span className="text-[10px] font-black text-zinc-400 uppercase tracking-tighter">{liq.code_factura}</span>
-                                                            </>
-                                                        )}
-                                                        {userRole === 'admin' && liq.nombre_supervisor && (
-                                                            <>
-                                                                <span className="text-zinc-300 dark:text-zinc-700">·</span>
-                                                                <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">{liq.nombre_supervisor}</span>
-                                                            </>
-                                                        )}
-                                                        <span className="text-zinc-300 dark:text-zinc-700">·</span>
-                                                        <span className="text-[10px] font-bold text-zinc-400">{formatDate(liq.created_at)}</span>
-                                                        {liq.pagada && <Badge className="bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400 text-[9px] font-black uppercase px-1.5 h-4">pagada</Badge>}
-                                                    </div>
+                                        <div className="flex-1 min-w-0 space-y-2.5">
+                                            <div className="min-w-0">
+                                                {/* Link directo a la tarea */}
+                                                <Link
+                                                    href={`/dashboard/tareas/${liq.id_tarea}`}
+                                                    className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 hover:underline mb-0.5"
+                                                >
+                                                    {tareaCode}
+                                                    <ExternalLink className="h-2.5 w-2.5" />
+                                                </Link>
+                                                <h3 className="font-bold text-sm sm:text-base text-zinc-950 dark:text-zinc-100 leading-snug break-words">{liq.titulo_tarea || 'sin titulo'}</h3>
+                                                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 mt-1">
+                                                    <span className="text-[10px] font-black text-zinc-400 uppercase tracking-tighter break-all">{liq.code}</span>
+                                                    {/* Solo admin ve el codigo de factura */}
+                                                    {userRole === 'admin' && liq.code_factura && (
+                                                        <>
+                                                            <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                                                            <span className="text-[10px] font-black text-zinc-400 uppercase tracking-tighter">{liq.code_factura}</span>
+                                                        </>
+                                                    )}
+                                                    {userRole === 'admin' && liq.nombre_supervisor && (
+                                                        <>
+                                                            <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                                                            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">{liq.nombre_supervisor}</span>
+                                                        </>
+                                                    )}
+                                                    <span className="text-zinc-300 dark:text-zinc-700">·</span>
+                                                    <span className="text-[10px] font-bold text-zinc-400">{formatDate(liq.created_at)}</span>
+                                                    {liq.pagada && <Badge className="bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400 text-[9px] font-black uppercase px-1.5 h-4">pagada</Badge>}
                                                 </div>
-                                                <div className="flex items-center gap-1 shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                                            </div>
+
+                                            <div className="flex items-center justify-between gap-2 p-2.5 sm:p-3 bg-zinc-50 dark:bg-zinc-900/50 rounded-xl border border-zinc-100 dark:border-zinc-900">
+                                                <div className="flex flex-col min-w-0">
+                                                    <span className="text-[9px] font-black uppercase text-emerald-600 dark:text-emerald-500">{liq.pagada ? 'cobrado' : 'a cobrar'}</span>
+                                                    <span className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 leading-none mt-1">{formatCurrency(bruto)}</span>
+                                                </div>
+                                                <div className="flex items-center gap-1 shrink-0">
                                                     <Button 
                                                         variant="ghost" 
                                                         size="icon" 
                                                         asChild 
-                                                        className="h-8 w-8 text-zinc-400 hover:text-emerald-500 hover:bg-emerald-500/10 rounded-xl"
+                                                        className="h-8 w-8 text-zinc-500 dark:text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-500/10 rounded-xl"
                                                     >
                                                         <Link href={`/dashboard/liquidaciones/${liq.id}`}><Info className="h-4 w-4" /></Link>
                                                     </Button>
@@ -761,7 +766,7 @@ export function LiquidacionesClientWrapper({
                                                         <Button 
                                                             variant="ghost" 
                                                             size="icon" 
-                                                            className="h-8 w-8 text-zinc-400 hover:text-rose-600 hover:bg-rose-600/10 rounded-xl"
+                                                            className="h-8 w-8 text-zinc-500 dark:text-zinc-400 hover:text-rose-600 hover:bg-rose-600/10 rounded-xl"
                                                             onClick={() => handleDeleteLiquidacion(liq.id, !!liq.pagada)}
                                                             disabled={isActionLoading === liq.id.toString()}
                                                         >
@@ -772,11 +777,6 @@ export function LiquidacionesClientWrapper({
                                                         </Button>
                                                     )}
                                                 </div>
-                                            </div>
-
-                                            <div className="flex flex-col p-3 bg-zinc-50 dark:bg-zinc-900/50 rounded-2xl border border-zinc-100 dark:border-zinc-900">
-                                                <span className="text-[9px] font-black uppercase text-emerald-600 dark:text-emerald-500">{liq.pagada ? 'cobrado' : 'a cobrar'}</span>
-                                                <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 leading-none mt-1">{formatCurrency(bruto)}</span>
                                             </div>
                                         </div>
                                     </div>

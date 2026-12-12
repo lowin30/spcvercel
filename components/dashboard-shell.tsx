@@ -57,7 +57,7 @@ export function DashboardShell({ children, userDetails }: DashboardShellProps) {
       {/* Navegación móvil - visible solo en pantallas pequeñas */}
       <MobileNav userDetails={userDetails} colorPerfil={colorPerfil} />
 
-      <div className="flex flex-1" suppressHydrationWarning>
+      <div className="flex flex-1 min-w-0" suppressHydrationWarning>
         {/* Navegación de escritorio - visible solo en pantallas md y superiores */}
         <div className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-background border-r">
           <div className="flex flex-col h-full">
@@ -110,10 +110,10 @@ export function DashboardShell({ children, userDetails }: DashboardShellProps) {
         </div>
 
         {/* Contenido principal */}
-        <div className="md:pl-64 flex-1">
-          <main className="flex-1">
-            <div className="py-6">
-              <div className="max-w-7xl mx-auto px-1 sm:px-6 md:px-8">{children}</div>
+        <div className="md:pl-64 flex-1 min-w-0 w-full max-w-full overflow-x-hidden">
+          <main className="flex-1 min-w-0 w-full">
+            <div className="py-4 sm:py-6">
+              <div className="max-w-7xl mx-auto px-2 sm:px-6 md:px-8 min-w-0">{children}</div>
 
             </div>
           </main>
