@@ -345,18 +345,18 @@ export default function ContactosPage() {
   }
 
   return (
-    <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Contactos</h2>
-          <p className="text-muted-foreground">Gestiona los teléfonos de contacto por departamento.</p>
+    <div className="flex-1 min-w-0 w-full max-w-full space-y-3 sm:space-y-4 p-2 sm:p-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
+        <div className="min-w-0">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">Contactos</h2>
+          <p className="text-xs sm:text-sm text-muted-foreground">Gestiona los teléfonos de contacto por departamento.</p>
         </div>
-        <div className="flex gap-2 items-center">
+        <div className="flex flex-wrap gap-2 items-center w-full sm:w-auto">
           {canCreateContact && <BatchGoogleSync />}
           {canCreateContact ? (
-            <Link href="/dashboard/contactos/nuevo">
-              <Button size="sm">
-                <Plus className="mr-1 h-4 w-4" />
+            <Link href="/dashboard/contactos/nuevo" className="flex-1 sm:flex-initial">
+              <Button size="sm" className="w-full sm:w-auto text-xs sm:text-sm">
+                <Plus className="mr-1 h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
                 Nuevo Contacto
               </Button>
             </Link>
@@ -364,13 +364,12 @@ export default function ContactosPage() {
         </div>
       </div>
 
-
       {/* Filtros */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 mb-4 md:mb-6">
-        <div className="space-y-1 sm:space-y-2">
-          <label className="text-xs sm:text-sm font-medium">Edificio</label>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
+        <div className="space-y-1 min-w-0">
+          <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Edificio</label>
           <Select value={edificioSeleccionado} onValueChange={setEdificioSeleccionado}>
-            <SelectTrigger className="h-8 sm:h-10 text-xs sm:text-sm">
+            <SelectTrigger className="w-full min-w-0 h-8 sm:h-9 text-xs sm:text-sm [&>span]:truncate">
               <SelectValue placeholder="Todos los edificios" />
             </SelectTrigger>
             <SelectContent>
@@ -384,10 +383,10 @@ export default function ContactosPage() {
           </Select>
         </div>
 
-        <div className="space-y-1 sm:space-y-2">
-          <label className="text-xs sm:text-sm font-medium">Departamento</label>
+        <div className="space-y-1 min-w-0">
+          <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Departamento</label>
           <Select value={departamentoSeleccionado} onValueChange={setDepartamentoSeleccionado} disabled={departamentosFiltrados.length === 0}>
-            <SelectTrigger className="h-8 sm:h-10 text-xs sm:text-sm">
+            <SelectTrigger className="w-full min-w-0 h-8 sm:h-9 text-xs sm:text-sm [&>span]:truncate">
               <SelectValue placeholder="Todos los departamentos" />
             </SelectTrigger>
             <SelectContent>
@@ -401,101 +400,112 @@ export default function ContactosPage() {
           </Select>
         </div>
 
-        <div className="space-y-1 sm:space-y-2">
-          <label className="text-xs sm:text-sm font-medium">Buscar</label>
+        <div className="space-y-1 min-w-0">
+          <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Buscar</label>
           <Input
-            placeholder="Buscar contacto..."
+            placeholder="Buscar contacto o teléfono..."
             value={inputVal}
             onChange={(e) => {
               setInputVal(e.target.value)
               debounceBusqueda(e.target.value)
             }}
-            className="h-8 sm:h-10 text-xs sm:text-sm"
+            className="w-full min-w-0 h-8 sm:h-9 text-xs sm:text-sm"
           />
         </div>
       </div>
 
-      {/* Lista de contactos */}
-      <div className="rounded-md border-0 sm:border w-full max-w-full overflow-hidden">
-        {/* Estilos Lista Ultra-Densa Platinum */}
-        <style jsx global>{`
-          @media (max-width: 640px) {            
-            .contactos-table thead {
-              display: none;
-            }
-            
-            .contactos-table, .contactos-table tbody, .contactos-table tr, .contactos-table td {
-              display: block;
-              width: 100%;
-            }
-            
-            .contactos-table tr {
-              margin-bottom: 4px; /* Ultra-compacto */
-              border-bottom: 1px solid rgba(0,0,0,0.06);
-              background-color: #fff;
-              padding: 6px 8px; /* Padding Platinum */
-            }
+      {/* Vista móvil (tarjetas compactas para celulares angostos) */}
+      <div className="sm:hidden space-y-2 w-full min-w-0">
+        {telefonosFiltrados.length > 0 ? (
+          telefonosFiltrados.map((telefono) => {
+            const todosTelefonos = telefonosPorDepartamento[telefono.departamento_id.toString()] || []
+            const edificioNombre = telefono.departamentos?.edificios?.nombre || "—"
+            const deptoCodigo = telefono.departamentos?.codigo || "—"
+            const adminNombre = (telefono.departamentos?.edificios as any)?.administradores?.nombre
 
-            .dark .contactos-table tr {
-              background-color: #09090b;
-              border-color: rgba(255,255,255,0.06);
-            }
-            
-            /* Ocultar celdas redundantes */
-            .contactos-table td:nth-child(1),
-            .contactos-table td:nth-child(2),
-            .contactos-table td:nth-child(3) {
-              display: none;
-            }
-            
-            /* Contenedor Bicameral (Datos vs Acciones) */
-            .contactos-table tr {
-              display: flex !important;
-              justify-content: space-between;
-              align-items: center;
-              gap: 8px;
-            }
+            return (
+              <div
+                key={telefono.id}
+                className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-2.5 space-y-2 min-w-0"
+              >
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-semibold text-sm text-zinc-900 dark:text-zinc-100 truncate">
+                        {telefono.nombre || telefono.nombreReal || "—"}
+                      </span>
+                      {telefono.es_principal && (
+                        <span className="shrink-0 rounded px-1 py-0.5 text-[9px] font-bold uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                          PRI
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                      {edificioNombre} · {deptoCodigo}
+                      {telefono.relacion ? ` · ${telefono.relacion}` : ""}
+                    </p>
+                    {adminNombre && (
+                      <p className="text-[10px] text-zinc-400 dark:text-zinc-500 truncate">
+                        Admin: {adminNombre}
+                      </p>
+                    )}
+                  </div>
 
-            /* Sección Alpha (Izq): Nombre y Metadatos */
-            .contactos-table td:nth-child(4) {
-              flex: 1;
-              padding: 0;
-              min-width: 0;
-            }
+                  {(canEditContact || canDeleteContact) && (
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      {canEditContact && (
+                        <Link href={`/dashboard/contactos/${telefono.departamento_id}/editar`}>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-zinc-600 dark:text-zinc-400">
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                        </Link>
+                      )}
+                      {canDeleteContact && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-red-600 dark:text-red-400"
+                          onClick={() => eliminarTelefono(telefono.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
 
-            /* Sección Omega (Der): Teléfono y Acciones */
-            .contactos-table td:nth-child(5) {
-              display: none; /* Los teléfonos se inyectan en la celda 6 por simplicidad en el flex */
-            }
-            
-            .contactos-table td:nth-child(6) {
-              width: auto;
-              padding: 0;
-              display: flex;
-              flex-direction: row;
-              align-items: center;
-              gap: 6px;
-            }
+                {todosTelefonos.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1 border-t border-zinc-100 dark:border-zinc-900">
+                    {todosTelefonos.map((tel) => {
+                      const cleanTel = tel.telefono?.replace(/[-\s]/g, "") || ""
+                      if (!cleanTel) return null
+                      return (
+                        <a
+                          key={tel.id}
+                          href={`tel:${cleanTel}`}
+                          className="inline-flex items-center gap-1 rounded-md bg-blue-50 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/60 px-2 py-1 text-xs font-semibold text-blue-700 dark:text-blue-300 tabular-nums max-w-full truncate"
+                        >
+                          <Phone className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{cleanTel}</span>
+                        </a>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )
+          })
+        ) : (
+          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 text-center text-xs text-muted-foreground">
+            No se encontraron contactos con los filtros aplicados.
+          </div>
+        )}
+      </div>
 
-            /* Ajuste de Links de Teléfono en modo ultra-denso */
-            .contactos-mobile-tel {
-              font-size: 0.85rem;
-              font-weight: 600;
-              color: #2563eb;
-              display: flex;
-              align-items: center;
-              gap: 3px;
-              white-space: nowrap;
-            }
-
-            .dark .contactos-mobile-tel {
-              color: #60a5fa;
-            }
-          }
-        `}</style>
-        
-        <Table className="contactos-table">
-          <TableCaption className="hidden sm:table-caption">Lista de contactos disponibles.</TableCaption>
+      {/* Vista desktop (tabla) */}
+      <div className="hidden sm:block rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 w-full max-w-full overflow-x-auto">
+        <Table>
+          <TableCaption>Lista de contactos disponibles.</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead>administrador</TableHead>
@@ -503,85 +513,71 @@ export default function ContactosPage() {
               <TableHead>depto</TableHead>
               <TableHead>contacto</TableHead>
               <TableHead>telefonos</TableHead>
-              <TableHead className="w-[80px] pl-0">acciones</TableHead>
+              <TableHead className="w-[90px] text-right">acciones</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {telefonosFiltrados.length > 0 ? (
               telefonosFiltrados.map((telefono) => {
-                const todosTelefonos = telefonosPorDepartamento[telefono.departamento_id.toString()] || [];
-                const telPrincipal = todosTelefonos[0]?.telefono?.replace(/[-\s]/g, '') || "";
-                
+                const todosTelefonos = telefonosPorDepartamento[telefono.departamento_id.toString()] || []
+
                 return (
                   <TableRow key={telefono.id}>
-                    {/* Celdas ocultas en móvil por CSS */}
                     <TableCell className="text-muted-foreground text-xs">
                       {(telefono.departamentos?.edificios as any)?.administradores?.nombre || "—"}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-sm">
                       {telefono.departamentos?.edificios?.nombre || "—"}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-sm">
                       {telefono.departamentos?.codigo || "—"}
                     </TableCell>
-                    
-                    {/* Celda 4: Bloque de Identidad (Alpha) */}
                     <TableCell>
                       <div className="flex flex-col min-w-0">
-                        <div className="font-bold text-[13px] sm:text-base truncate leading-tight">
+                        <div className="font-semibold text-sm truncate leading-tight text-zinc-900 dark:text-zinc-100">
                           {telefono.nombre || telefono.nombreReal || "—"}
                         </div>
                         <div className="flex items-center gap-1.5 overflow-hidden">
                           {telefono.es_principal && (
-                            <span className="text-[9px] font-black text-green-700 dark:text-green-400 uppercase">
+                            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase">
                               PRI
                             </span>
                           )}
-                          <span className="text-[10px] text-muted-foreground truncate italic">
+                          <span className="text-xs text-muted-foreground truncate italic">
                             {telefono.relacion || (telefono.nombreReal !== telefono.nombre ? telefono.nombreReal : "contacto")}
                           </span>
                         </div>
                       </div>
                     </TableCell>
-                    
-                    {/* Celda 5: Telefonos (Legacy desktop) */}
-                    <TableCell className="sm:table-cell hidden">
-                      <div className="flex flex-col items-end gap-1">
-                        {todosTelefonos.map((tel) => (
-                          <a key={tel.id} href={`tel:${tel.telefono?.replace(/[-\s]/g, '')}`} className="hover:text-blue-600">
-                             {tel.telefono?.replace(/[-\s]/g, '')}
-                          </a>
-                        ))}
+                    <TableCell>
+                      <div className="flex flex-col gap-1">
+                        {todosTelefonos.map((tel) => {
+                          const cleanTel = tel.telefono?.replace(/[-\s]/g, "") || ""
+                          return (
+                            <a key={tel.id} href={`tel:${cleanTel}`} className="text-sm text-blue-600 dark:text-blue-400 hover:underline tabular-nums">
+                              {cleanTel}
+                            </a>
+                          )
+                        })}
                       </div>
                     </TableCell>
-                    
-                    {/* Celda 6: Acciones & Teléfono Rápido (Omega) */}
-                    <TableCell>
-                      {/* Teléfono rápido (Solo móvil) */}
-                      <a 
-                        href={`tel:${telPrincipal}`} 
-                        className="sm:hidden contactos-mobile-tel"
-                      >
-                        <Phone className="h-3.5 w-3.5" />
-                        {telPrincipal.slice(-8)}
-                      </a>
-
-                      <div className="flex gap-1 items-center">
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1 items-center">
                         {canEditContact && (
                           <Link href={`/dashboard/contactos/${telefono.departamento_id}/editar`}>
-                            <Button variant="ghost" size="icon" className="h-7 w-7 sm:h-9 sm:w-9">
-                              <Pencil className="h-3.5 w-3.5" />
+                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                              <Pencil className="h-4 w-4" />
                             </Button>
                           </Link>
                         )}
                         {canDeleteContact && (
                           <Button
-                            variant="ghost" 
+                            variant="ghost"
                             size="icon"
-                            className="h-7 w-7 sm:h-9 sm:w-9"
+                            className="h-8 w-8"
                             onClick={() => eliminarTelefono(telefono.id)}
                           >
-                            <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                            <Trash2 className="h-4 w-4 text-red-500 dark:text-red-400" />
                           </Button>
                         )}
                       </div>
@@ -592,7 +588,7 @@ export default function ContactosPage() {
             ) : (
               <TableRow>
                 <TableCell colSpan={6} className="h-24 text-center">
-                   <p className="text-muted-foreground">No se encontraron contactos con los filtros aplicados.</p>
+                  <p className="text-muted-foreground">No se encontraron contactos con los filtros aplicados.</p>
                 </TableCell>
               </TableRow>
             )}

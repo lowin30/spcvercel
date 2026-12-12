@@ -91,10 +91,10 @@ export default async function DashboardPage() {
   recentBuildings = buildingsData || []
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4 sm:space-y-6 min-w-0 w-full max-w-full">
       {userData.rol !== 'supervisor' && (
-        <div className="flex justify-between items-center">
-          <h1 className="text-3xl font-bold">dashboard</h1>
+        <div className="flex justify-between items-center min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">dashboard</h1>
         </div>
       )}
 

@@ -125,19 +125,24 @@ export function BatchGoogleSync() {
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" className="gap-2 text-blue-600 border-blue-200 hover:bg-blue-50">
-                    <CloudUpload className="w-4 h-4" />
-                    Sincronizar a Google (Masivo)
+                <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 text-xs sm:text-sm text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 whitespace-nowrap"
+                >
+                    <CloudUpload className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                    <span className="sm:hidden">Sync Google</span>
+                    <span className="hidden sm:inline">Sincronizar a Google (Masivo)</span>
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="w-[calc(100vw-1.5rem)] max-w-md rounded-lg">
                 <DialogHeader>
                     <DialogTitle>Sincronización Masiva con Google</DialogTitle>
                     <DialogDescription>
                         Esta herramienta enviará <strong>todos</strong> tus contactos actuales a tu cuenta de Google.
                         <br /><br />
-                        <span className="flex items-center gap-2 text-amber-600 font-medium bg-amber-50 p-2 rounded border border-amber-200">
-                            <AlertTriangle className="w-4 h-4" />
+                        <span className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-medium bg-amber-50 dark:bg-amber-950/40 p-2 rounded border border-amber-200 dark:border-amber-800">
+                            <AlertTriangle className="w-4 h-4 shrink-0" />
                             ADVERTENCIA: Usar solo una vez para evitar duplicados.
                         </span>
                     </DialogDescription>
