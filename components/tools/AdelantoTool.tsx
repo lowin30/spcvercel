@@ -60,14 +60,14 @@ export function AdelantoTool({ supervisores, defaultSupervisorId, onClose }: Ade
                         )}
                     </div>
                 </CardHeader>
-                <CardContent className="p-6">
-                    <form onSubmit={handleSubmit} className="space-y-5">
-                        <div className="space-y-2">
+                <CardContent className="p-4">
+                    <form onSubmit={handleSubmit} className="space-y-4">
+                        <div className="space-y-1.5">
                             <Label htmlFor="usuario_id" className="text-xs font-bold uppercase tracking-widest text-zinc-500 flex items-center gap-2">
                                 <User className="h-3 w-3" /> supervisor
                             </Label>
                             <Select name="usuario_id" defaultValue={defaultSupervisorId} required>
-                                <SelectTrigger className="bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-200 h-11 rounded-xl focus:ring-emerald-500/20">
+                                <SelectTrigger className="w-full bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-200 h-11 rounded-xl focus:ring-emerald-500/20 [&>span]:truncate">
                                     <SelectValue placeholder="seleccionar supervisor..." />
                                 </SelectTrigger>
                                 <SelectContent className="bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-200">
@@ -80,7 +80,7 @@ export function AdelantoTool({ supervisores, defaultSupervisorId, onClose }: Ade
                             </Select>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div className="space-y-2">
                                 <Label htmlFor="monto" className="text-xs font-bold uppercase tracking-widest text-zinc-500 flex items-center gap-2">
                                     <DollarSign className="h-3 w-3" /> monto

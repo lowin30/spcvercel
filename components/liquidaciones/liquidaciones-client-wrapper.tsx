@@ -329,11 +329,11 @@ export function LiquidacionesClientWrapper({
     }
 
     return (
-        <div className="container mx-auto p-4 space-y-6 pb-44 sm:pb-8">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="space-y-1">
-                    <h1 className="text-3xl font-black tracking-tight text-zinc-950 dark:text-white">liquidaciones <span className="text-zinc-500 font-serif italic">platinum</span></h1>
-                    <p className="text-zinc-500 text-sm uppercase tracking-widest font-bold">
+        <div className="container mx-auto p-3 sm:p-4 space-y-4 sm:space-y-6 pb-48 sm:pb-8 overflow-x-hidden">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1 min-w-0">
+                    <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-zinc-950 dark:text-white">liquidaciones <span className="text-zinc-500 font-serif italic">platinum</span></h1>
+                    <p className="text-zinc-500 text-xs sm:text-sm uppercase tracking-widest font-bold">
                         finanzas de supervisor y gestion de capital.
                     </p>
                 </div>
@@ -341,12 +341,12 @@ export function LiquidacionesClientWrapper({
                     {userRole === 'admin' && (
                         <Dialog open={isAdelantoOpen} onOpenChange={setIsAdelantoOpen}>
                             <DialogTrigger asChild>
-                                <Button variant="outline" className="bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 rounded-2xl font-bold">
-                                    <Landmark className="mr-2 h-4 w-4" />
+                                <Button variant="outline" className="flex-1 sm:flex-none bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 rounded-2xl font-bold text-xs sm:text-sm">
+                                    <Landmark className="mr-2 h-4 w-4 shrink-0" />
                                     + anotar adelanto
                                 </Button>
                             </DialogTrigger>
-                            <DialogContent className="p-0 bg-transparent border-none sm:max-w-md">
+                            <DialogContent className="w-[95vw] max-w-md p-0 bg-transparent border-none shadow-none [&>button]:hidden">
                                 <AdelantoTool 
                                     supervisores={supervisores} 
                                     defaultSupervisorId={activeSupervisor?.id}
@@ -360,9 +360,9 @@ export function LiquidacionesClientWrapper({
                     )}
 
                     {userRole === 'admin' && (
-                        <Button asChild className="bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-white rounded-2xl font-black">
+                        <Button asChild className="flex-1 sm:flex-none bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-white rounded-2xl font-black text-xs sm:text-sm">
                             <Link href={supervisorEmail && supervisorEmail !== '_todos_' ? `/dashboard/liquidaciones/nueva?supervisor=${encodeURIComponent(supervisorEmail)}` : "/dashboard/liquidaciones/nueva"}>
-                                <PlusCircle className="mr-2 h-4 w-4" />
+                                <PlusCircle className="mr-2 h-4 w-4 shrink-0" />
                                 + nueva liquidacion
                             </Link>
                         </Button>
@@ -468,26 +468,26 @@ export function LiquidacionesClientWrapper({
                         initial={{ y: 100 }}
                         animate={{ y: 0 }}
                         exit={{ y: 100 }}
-                        className="fixed bottom-6 left-4 right-4 z-50 sm:relative sm:bottom-0 sm:left-0 sm:right-0"
+                        className="fixed bottom-4 left-3 right-3 z-50 sm:relative sm:bottom-0 sm:left-0 sm:right-0"
                     >
-                        <Card className="bg-zinc-100/90 dark:bg-zinc-900/90 backdrop-blur-xl border-emerald-500/30 shadow-2xl shadow-emerald-500/10 rounded-3xl overflow-hidden">
-                            <CardContent className="p-4 flex flex-col sm:flex-row gap-4 items-center justify-between">
-                                <div className="flex items-center gap-6">
-                                    <div className="hidden sm:block">
-                                        <Badge variant="outline" className="border-emerald-500/50 text-emerald-400 bg-emerald-500/5">
+                        <Card className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border-emerald-500/30 shadow-2xl shadow-emerald-500/10 rounded-3xl overflow-hidden">
+                            <CardContent className="p-3 sm:p-4 flex flex-col sm:flex-row gap-3 sm:gap-4 items-stretch sm:items-center justify-between">
+                                <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6 w-full sm:w-auto">
+                                    <div className="hidden sm:block shrink-0">
+                                        <Badge variant="outline" className="border-emerald-500/50 text-emerald-700 dark:text-emerald-400 bg-emerald-500/5">
                                             {selectedIds.length} seleccionadas
                                         </Badge>
                                     </div>
-                                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-x-6 gap-y-1">
-                                        <div className="flex flex-col">
-                                            <span className="text-[10px] font-black uppercase text-zinc-500">bruto acumulado</span>
-                                            <span className="text-sm font-bold text-zinc-300">{formatCurrency(totals.bruto)}</span>
+                                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-x-4 gap-y-2 w-full sm:w-auto">
+                                        <div className="flex flex-col min-w-0">
+                                            <span className="text-[10px] font-black uppercase text-zinc-500 dark:text-zinc-400">bruto acumulado</span>
+                                            <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">{formatCurrency(totals.bruto)}</span>
                                         </div>
-                                        <div className="flex flex-col">
-                                            <span className="text-[10px] font-black uppercase text-rose-500">deduccion adelantos</span>
-                                            <span className="text-sm font-bold text-rose-400">-{formatCurrency(totalAdelantosADeducir)}</span>
+                                        <div className="flex flex-col min-w-0">
+                                            <span className="text-[10px] font-black uppercase text-rose-600 dark:text-rose-500">deduccion adelantos</span>
+                                            <span className="text-sm font-bold text-rose-600 dark:text-rose-400">-{formatCurrency(totalAdelantosADeducir)}</span>
                                         </div>
-                                        <div className="flex flex-col sm:ml-4 border-l border-zinc-200 dark:border-zinc-800 sm:pl-6 col-span-2">
+                                        <div className="flex flex-col sm:ml-2 border-t sm:border-t-0 sm:border-l border-zinc-200 dark:border-zinc-800 pt-2 sm:pt-0 sm:pl-6 col-span-2">
                                             <span className="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-500">pago neto final</span>
                                             <span className="text-xl font-black text-emerald-600 dark:text-emerald-400">{formatCurrency(totalSeleccionadoNeto)}</span>
                                         </div>
@@ -496,7 +496,7 @@ export function LiquidacionesClientWrapper({
                                 <Button 
                                     onClick={pagarSeleccionadas} 
                                     disabled={loading}
-                                    className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white font-black px-8 py-6 rounded-2xl shadow-lg shadow-emerald-600/20"
+                                    className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white font-black px-6 h-11 rounded-2xl shadow-lg shadow-emerald-600/20 shrink-0"
                                 >
                                     {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'confirmar y pagar'}
                                 </Button>
@@ -546,8 +546,8 @@ export function LiquidacionesClientWrapper({
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {/* Tarjeta Especial de Adelantos (Saldo Vivo Granular) */}
                     {totalAdelantosPosibles > 0 && estado !== 'pagadas' && (
-                        <Card className={`bg-rose-50/30 dark:bg-rose-950/20 border-rose-100 dark:border-rose-900/50 hover:border-rose-200 dark:hover:border-rose-800 transition-colors rounded-3xl overflow-hidden group lg:col-span-2 ${totalAdelantosADeducir > 0 ? 'ring-1 ring-rose-500/30 border-rose-500/20' : ''}`}>
-                            <div className="p-4 sm:p-5 flex items-center gap-4">
+                        <Card className={`bg-rose-50/40 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/50 hover:border-rose-300 dark:hover:border-rose-800 transition-colors rounded-3xl overflow-hidden group lg:col-span-2 ${totalAdelantosADeducir > 0 ? 'ring-1 ring-rose-500/30 border-rose-500/20' : ''}`}>
+                            <div className="p-3 sm:p-4 flex items-start sm:items-center gap-3">
                                 <Checkbox 
                                     checked={allAdvancesSelected} 
                                     onCheckedChange={(c) => {
@@ -558,30 +558,30 @@ export function LiquidacionesClientWrapper({
                                             setSelectedIds(prev => prev.filter(x => !visibleAdvanceIds.includes(x as string)))
                                         }
                                     }}
-                                    className="h-5 w-5 rounded-lg border-rose-300 dark:border-rose-700 data-[state=checked]:bg-rose-600 data-[state=checked]:border-rose-600"
+                                    className="mt-0.5 sm:mt-0 h-5 w-5 rounded-lg border-rose-300 dark:border-rose-700 data-[state=checked]:bg-rose-600 data-[state=checked]:border-rose-600 shrink-0"
                                 />
-                                <div className="flex-1 flex items-center justify-between">
+                                <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3">
                                     <div className="min-w-0">
-                                        <h3 className="font-bold text-rose-950 dark:text-rose-100 flex items-center gap-2 truncate">
+                                        <h3 className="font-bold text-sm sm:text-base text-rose-950 dark:text-rose-100 flex items-center gap-2">
                                             <Landmark className="h-4 w-4 text-rose-600 dark:text-rose-500 shrink-0" />
-                                            saldar cuenta corriente
+                                            <span className="truncate">saldar cuenta corriente</span>
                                         </h3>
-                                        <p className="text-[10px] font-black uppercase text-rose-600/60 dark:text-rose-500/50 tracking-widest mt-0.5">
+                                        <p className="text-[10px] font-black uppercase text-rose-600/70 dark:text-rose-400/70 tracking-widest mt-0.5">
                                             adelantos pendientes de liquidar.
                                         </p>
                                     </div>
-                                    <div className="text-right shrink-0">
-                                        <span className="text-xl font-black text-rose-600 dark:text-rose-400">-{formatCurrency(totalAdelantosPosibles)}</span>
+                                    <div className="sm:text-right shrink-0">
+                                        <span className="text-lg sm:text-xl font-black text-rose-600 dark:text-rose-400">-{formatCurrency(totalAdelantosPosibles)}</span>
                                     </div>
                                 </div>
                             </div>
                             
                             {/* Detalle Expandible de Cuenta Corriente (Phase 2.1) */}
                             {initialCuentaCorriente?.detalle_adelantos_json && initialCuentaCorriente.detalle_adelantos_json.length > 0 && (
-                                <div className="px-4 pb-4 sm:px-5 sm:pb-5 space-y-3">
+                                <div className="px-3 pb-3 sm:px-4 sm:pb-4 space-y-2.5">
                                     <button 
                                         onClick={() => setExpandedAdelantos(prev => prev.includes(0) ? [] : [0])}
-                                        className="flex items-center gap-1.5 text-[10px] font-black uppercase text-rose-600/70 dark:text-rose-500/50 hover:text-rose-500 transition-colors"
+                                        className="flex items-center gap-1.5 text-[10px] font-black uppercase text-rose-600/80 dark:text-rose-400/80 hover:text-rose-500 transition-colors"
                                     >
                                         {expandedAdelantos.includes(0) ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                                         ver desglose de cuenta corriente ({initialCuentaCorriente.detalle_adelantos_json.length})
@@ -600,88 +600,92 @@ export function LiquidacionesClientWrapper({
                                                         const isLoading = isActionLoading === a.id
 
                                                         return (
-                                                            <div key={a.id} className={`flex items-center gap-3 p-2.5 bg-rose-500/5 dark:bg-rose-500/10 rounded-xl border transition-all ${selectedIds.includes(a.id) ? 'border-rose-500/40 bg-rose-500/10' : 'border-rose-500/10'} text-[11px] group/item`}>
-                                                                <Checkbox 
-                                                                    checked={selectedIds.includes(a.id)}
-                                                                    onCheckedChange={(c) => toggleSelect(a.id, c)}
-                                                                    disabled={isEditing || isLoading}
-                                                                    className="h-4 w-4 rounded-md border-rose-300 dark:border-rose-700 data-[state=checked]:bg-rose-600 data-[state=checked]:border-rose-600"
-                                                                />
-                                                                
-                                                                 {isEditing ? (
-                                                                    <div className="flex-1 flex items-center gap-2">
-                                                                        <Input 
-                                                                            value={editValues?.descripcion}
-                                                                            onChange={(e) => setEditValues(prev => prev ? { ...prev, descripcion: e.target.value } : null)}
-                                                                            className="h-8 text-[11px] bg-white dark:bg-zinc-900 border-rose-200 dark:border-rose-800"
-                                                                            autoFocus
-                                                                        />
-                                                                        <Input 
-                                                                            type="number"
-                                                                            step="1"
-                                                                            min="1"
-                                                                            value={editValues?.monto}
-                                                                            onChange={(e) => setEditValues(prev => prev ? { ...prev, monto: Math.round(Number(e.target.value)) } : null)}
-                                                                            className="h-8 w-24 text-[11px] bg-white dark:bg-zinc-900 border-rose-200 dark:border-rose-800"
-                                                                        />
-                                                                        <Button 
-                                                                            size="icon" 
-                                                                            className="h-8 w-8 bg-emerald-600 hover:bg-emerald-500 rounded-lg shrink-0"
-                                                                            onClick={() => handleUpdateAdelanto(a.id)}
-                                                                            disabled={isLoading}
-                                                                        >
-                                                                            {isLoading ? <Loader2 className="h-3 w-3 animate-spin"/> : <Check className="h-3 w-3"/>}
-                                                                        </Button>
-                                                                        <Button 
-                                                                            size="icon" 
-                                                                            variant="ghost" 
-                                                                            className="h-8 w-8 text-rose-500 hover:bg-rose-500/10 rounded-lg shrink-0"
-                                                                            onClick={() => setEditingAdelantoId(null)}
-                                                                            disabled={isLoading}
-                                                                        >
-                                                                            <X className="h-3 w-3"/>
-                                                                        </Button>
-                                                                    </div>
-                                                                ) : (
-                                                                    <>
-                                                                        <div className="flex-1 flex items-center justify-between min-w-0">
-                                                                            <div className="flex flex-col min-w-0">
+                                                            <div key={a.id} className={`flex flex-col sm:flex-row sm:items-center gap-2 p-2.5 bg-rose-500/5 dark:bg-rose-500/10 rounded-xl border transition-all ${selectedIds.includes(a.id) ? 'border-rose-500/40 bg-rose-500/10' : 'border-rose-500/15'} text-[11px] group/item`}>
+                                                                <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                                                                    <Checkbox 
+                                                                        checked={selectedIds.includes(a.id)}
+                                                                        onCheckedChange={(c) => toggleSelect(a.id, c)}
+                                                                        disabled={isEditing || !!isLoading}
+                                                                        className="mt-0.5 h-4 w-4 rounded-md border-rose-300 dark:border-rose-700 data-[state=checked]:bg-rose-600 data-[state=checked]:border-rose-600 shrink-0"
+                                                                    />
+                                                                    
+                                                                    {isEditing ? (
+                                                                        <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
+                                                                            <Input 
+                                                                                value={editValues?.descripcion}
+                                                                                onChange={(e) => setEditValues(prev => prev ? { ...prev, descripcion: e.target.value } : null)}
+                                                                                className="h-8 text-[11px] bg-white dark:bg-zinc-900 border-rose-200 dark:border-rose-800"
+                                                                                autoFocus
+                                                                            />
+                                                                            <div className="flex items-center gap-1.5">
+                                                                                <Input 
+                                                                                    type="number"
+                                                                                    step="1"
+                                                                                    min="1"
+                                                                                    value={editValues?.monto}
+                                                                                    onChange={(e) => setEditValues(prev => prev ? { ...prev, monto: Math.round(Number(e.target.value)) } : null)}
+                                                                                    className="h-8 flex-1 sm:w-24 text-[11px] bg-white dark:bg-zinc-900 border-rose-200 dark:border-rose-800"
+                                                                                />
+                                                                                <Button 
+                                                                                    size="icon" 
+                                                                                    className="h-8 w-8 bg-emerald-600 hover:bg-emerald-500 rounded-lg shrink-0"
+                                                                                    onClick={() => handleUpdateAdelanto(a.id)}
+                                                                                    disabled={!!isLoading}
+                                                                                >
+                                                                                    {isLoading ? <Loader2 className="h-3 w-3 animate-spin"/> : <Check className="h-3 w-3"/>}
+                                                                                </Button>
+                                                                                <Button 
+                                                                                    size="icon" 
+                                                                                    variant="ghost" 
+                                                                                    className="h-8 w-8 text-rose-500 hover:bg-rose-500/10 rounded-lg shrink-0"
+                                                                                    onClick={() => setEditingAdelantoId(null)}
+                                                                                    disabled={!!isLoading}
+                                                                                >
+                                                                                    <X className="h-3 w-3"/>
+                                                                                </Button>
+                                                                            </div>
+                                                                        </div>
+                                                                    ) : (
+                                                                        <div className="flex-1 flex items-start justify-between gap-2 min-w-0">
+                                                                            <div className="flex flex-col min-w-0 flex-1">
                                                                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                                                                    <span className="text-rose-950 dark:text-rose-200 font-bold truncate">{a.descripcion}</span>
+                                                                                    <span className="text-rose-950 dark:text-rose-200 font-bold break-words">{a.descripcion}</span>
                                                                                     {a.nombre_supervisor && (
                                                                                         <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200">
                                                                                             {a.nombre_supervisor}
                                                                                         </span>
                                                                                     )}
                                                                                 </div>
-                                                                                <span className="text-rose-600/60 dark:text-rose-500/50 text-[9px] uppercase font-black">{formatDate(a.fecha)}</span>
+                                                                                <span className="text-rose-600/70 dark:text-rose-400/70 text-[9px] uppercase font-black">{formatDate(a.fecha)}</span>
                                                                             </div>
-                                                                            <span className="text-rose-600 dark:text-rose-400 font-black ml-2 shrink-0">{formatCurrency(a.monto)}</span>
+                                                                            <span className="text-rose-600 dark:text-rose-400 font-black shrink-0 whitespace-nowrap">{formatCurrency(a.monto)}</span>
                                                                         </div>
-                                                                        
-                                                                        <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover/item:opacity-100 transition-opacity">
-                                                                            <Button 
-                                                                                size="icon" 
-                                                                                variant="ghost" 
-                                                                                className="h-7 w-7 text-zinc-400 hover:text-emerald-500 hover:bg-emerald-500/10 rounded-lg"
-                                                                                onClick={() => {
-                                                                                    setEditingAdelantoId(a.id)
-                                                                                    setEditValues({ id: a.id, descripcion: a.descripcion, monto: a.monto })
-                                                                                }}
-                                                                            >
-                                                                                <Edit2 className="h-3 w-3"/>
-                                                                            </Button>
-                                                                            <Button 
-                                                                                size="icon" 
-                                                                                variant="ghost" 
-                                                                                className="h-7 w-7 text-zinc-400 hover:text-rose-600 hover:bg-rose-600/10 rounded-lg"
-                                                                                onClick={() => handleDeleteAdelanto(a.id)}
-                                                                                disabled={isLoading}
-                                                                            >
-                                                                                <Trash2 className="h-3 w-3"/>
-                                                                            </Button>
-                                                                        </div>
-                                                                    </>
+                                                                    )}
+                                                                </div>
+                                                                
+                                                                {!isEditing && (
+                                                                    <div className="flex items-center justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover/item:opacity-100 transition-opacity shrink-0 border-t sm:border-t-0 border-rose-500/10 pt-1 sm:pt-0">
+                                                                        <Button 
+                                                                            size="icon" 
+                                                                            variant="ghost" 
+                                                                            className="h-7 w-7 text-zinc-500 dark:text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg"
+                                                                            onClick={() => {
+                                                                                setEditingAdelantoId(a.id)
+                                                                                setEditValues({ id: a.id, descripcion: a.descripcion, monto: a.monto })
+                                                                            }}
+                                                                        >
+                                                                            <Edit2 className="h-3 w-3"/>
+                                                                        </Button>
+                                                                        <Button 
+                                                                            size="icon" 
+                                                                            variant="ghost" 
+                                                                            className="h-7 w-7 text-zinc-500 dark:text-zinc-400 hover:text-rose-600 hover:bg-rose-600/10 rounded-lg"
+                                                                            onClick={() => handleDeleteAdelanto(a.id)}
+                                                                            disabled={!!isLoading}
+                                                                        >
+                                                                            <Trash2 className="h-3 w-3"/>
+                                                                        </Button>
+                                                                    </div>
                                                                 )}
                                                             </div>
                                                         )
@@ -702,13 +706,13 @@ export function LiquidacionesClientWrapper({
 
                             return (
                                 <Card key={liq.id} className={`bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-800 transition-colors rounded-3xl overflow-hidden group ${selectedIds.includes(liq.id) ? 'ring-1 ring-emerald-500/30 border-emerald-500/20' : ''}`}>
-                                    <div className="p-4 sm:p-5 flex items-start gap-3">
+                                    <div className="p-3 sm:p-4 flex items-start gap-3">
                                         <div className="pt-1">
                                             <Checkbox 
                                                 checked={selectedIds.includes(liq.id)} 
                                                 onCheckedChange={(c) => toggleSelect(liq.id, c)}
                                                 disabled={!!liq.pagada}
-                                                className="h-5 w-5 rounded-lg border-zinc-700 data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
+                                                className="h-5 w-5 rounded-lg border-zinc-300 dark:border-zinc-700 data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
                                             />
                                         </div>
                                         <div className="flex-1 min-w-0 space-y-3">

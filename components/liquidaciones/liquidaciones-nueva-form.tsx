@@ -380,19 +380,19 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
     }
 
     return (
-        <div className="container mx-auto p-4">
-            <h1 className="text-2xl font-bold mb-4">Crear Nueva Liquidación de Supervisor</h1>
+        <div className="container mx-auto p-3 sm:p-4 space-y-4 overflow-x-hidden">
+            <h1 className="text-xl sm:text-2xl font-bold mb-2 lowercase">crear nueva liquidacion de supervisor</h1>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                 {/* Columna de Filtros y Selección */}
-                <div className="space-y-6">
+                <div className="space-y-4 min-w-0">
                     {/* Filtros */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Filtros</CardTitle>
+                    <Card className="bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800">
+                        <CardHeader className="p-4 pb-3">
+                            <CardTitle className="text-base lowercase">filtros</CardTitle>
                         </CardHeader>
-                        <CardContent className="space-y-4">
-                            <div className="flex gap-2">
+                        <CardContent className="p-4 pt-0 space-y-3">
+                            <div className="flex flex-wrap gap-2">
                                 <Button
                                     variant={filtroSupervisor ? "default" : "outline"}
                                     onClick={() => setFiltroSupervisor(!filtroSupervisor)}
@@ -404,7 +404,7 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
                             {userRole === 'admin' && (
                                 <div>
                                     <Select value={supervisorEmail || '_todos_'} onValueChange={(v) => setSupervisorEmail(v)}>
-                                        <SelectTrigger className="w-full">
+                                        <SelectTrigger className="w-full [&>span]:truncate">
                                             <SelectValue placeholder="todos los supervisores" />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -426,11 +426,11 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
                         </CardContent>
                     </Card>
 
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                            <CardTitle>1. Seleccionar Tarea a Liquidar</CardTitle>
-                            <div className="flex items-center space-x-2">
-                                <Label htmlFor="bulk-mode" className="text-xs cursor-pointer">Modo Masivo</Label>
+                    <Card className="bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800">
+                        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 p-4 pb-3">
+                            <CardTitle className="text-base lowercase">1. seleccionar tarea a liquidar</CardTitle>
+                            <div className="flex items-center space-x-2 shrink-0">
+                                <Label htmlFor="bulk-mode" className="text-xs cursor-pointer">modo masivo</Label>
                                 <Switch 
                                     id="bulk-mode" 
                                     checked={isBulkMode} 
@@ -441,7 +441,7 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
                                 />
                             </div>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent className="p-4 pt-0">
                             {isBulkMode ? (
                                 <div className="space-y-4">
                                     {(supervisorEmail === '_todos_' || !supervisorEmail) ? (
@@ -453,7 +453,7 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
                                             </AlertDescription>
                                         </Alert>
                                     ) : (
-                                        <div className="border rounded-md">
+                                        <div className="border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-x-auto">
                                             <Table>
                                                 <TableHeader>
                                                     <TableRow className="bg-zinc-50 dark:bg-zinc-900/50">
@@ -470,7 +470,7 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
                                                             />
                                                         </TableHead>
                                                         <TableHead>Tarea</TableHead>
-                                                        <TableHead className="text-right">Monto Base</TableHead>
+                                                        <TableHead className="text-right whitespace-nowrap">Monto Base</TableHead>
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
@@ -494,12 +494,12 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
                                                                         }}
                                                                     />
                                                                 </TableCell>
-                                                                <TableCell className="font-medium">
-                                                                    {p.titulo_tarea}
+                                                                <TableCell className="font-medium max-w-[170px] sm:max-w-none">
+                                                                    <div className="truncate">{p.titulo_tarea}</div>
                                                                     <div className="text-[10px] text-muted-foreground">{p.code}</div>
                                                                 </TableCell>
-                                                                <TableCell className="text-right font-mono text-xs">
-                                                                    ${p.total?.toLocaleString('es-AR')}
+                                                                <TableCell className="text-right font-mono text-xs whitespace-nowrap">
+                                                                    ${Math.round(p.total || 0).toLocaleString('es-AR')}
                                                                 </TableCell>
                                                             </TableRow>
                                                         ))
@@ -517,16 +517,20 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
                                 onValueChange={setSelectedPresupuestoId}
                                 disabled={loading || isSubmitting}
                             >
-                                <SelectTrigger id="presupuesto-select">
-                                    <SelectValue placeholder={presupuestos.length === 0 ? 'No hay tareas disponibles' : 'Selecciona una tarea'} />
+                                <SelectTrigger id="presupuesto-select" className="w-full overflow-hidden [&>span]:truncate [&>span]:block">
+                                    <SelectValue placeholder={presupuestos.length === 0 ? 'No hay tareas disponibles' : 'Selecciona una tarea'}>
+                                        {selectedPresupuesto
+                                            ? `${selectedPresupuesto.titulo_tarea || 'Tarea sin título'} ($${Math.round(selectedPresupuesto.total || 0).toLocaleString('es-AR')})`
+                                            : undefined}
+                                    </SelectValue>
                                 </SelectTrigger>
-                                <SelectContent>
+                                <SelectContent className="max-w-[92vw]">
                                     {presupuestos.map(p => (
                                         <SelectItem key={p.id} value={p.id.toString()}>
                                             <div className="flex flex-col gap-1 py-1">
                                                 <div className="flex items-center gap-2 flex-wrap">
                                                     <span className="font-medium">{p.titulo_tarea || 'Tarea sin título'}</span>
-                                                    <Badge className="bg-green-100 text-green-800 text-xs">
+                                                    <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-xs">
                                                         {p.aprobado ? 'Aprobado' : 'Pendiente'}
                                                     </Badge>
                                                 </div>
@@ -572,21 +576,21 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
                 </div>
 
                 {/* Columna de Resumen de Cálculo */}
-                <div>
+                <div className="min-w-0">
                     {selectedPresupuesto && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>2. Resumen de Liquidación</CardTitle>
+                        <Card className="bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800">
+                            <CardHeader className="p-4 pb-3">
+                                <CardTitle className="text-base lowercase">2. resumen de liquidacion</CardTitle>
                             </CardHeader>
-                            <CardContent className="space-y-4">
-                                <h3 className="font-semibold text-lg">{selectedPresupuesto.titulo_tarea || 'Tarea sin título'}</h3>
-                                <div className="flex justify-between">
+                            <CardContent className="p-4 pt-0 space-y-3">
+                                <h3 className="font-semibold text-base sm:text-lg break-words">{selectedPresupuesto.titulo_tarea || 'Tarea sin título'}</h3>
+                                <div className="flex justify-between items-baseline gap-2 text-sm">
                                     <span className="text-muted-foreground">Monto Presupuesto Base:</span>
-                                    <span className="font-mono">${selectedPresupuesto.total.toLocaleString('es-AR') ?? 'N/A'}</span>
+                                    <span className="font-mono shrink-0">${Math.round(selectedPresupuesto.total || 0).toLocaleString('es-AR')}</span>
                                 </div>
-                                <div className="flex justify-between">
+                                <div className="flex justify-between items-baseline gap-2 text-sm">
                                     <span className="text-muted-foreground">(-) Gastos Reales de Tarea:</span>
-                                    <span className="font-mono">{gastosReales !== null ? `$${gastosReales.toLocaleString('es-AR')}` : 'Calculando...'}</span>
+                                    <span className="font-mono shrink-0">{gastosReales !== null ? `$${Math.round(gastosReales).toLocaleString('es-AR')}` : 'Calculando...'}</span>
                                 </div>
 
                                 <div className="space-y-2">
@@ -632,8 +636,8 @@ export function LiquidacionesNuevaForm({ initialCandidates, userRole, supervisor
                                                         <span>Ganancia Administración (50%):</span>
                                                         <MontoFormateado valor={calculos.gananciaAdmin} />
                                                     </div>
-                                                    <div className="mt-2 pt-2 border-t border-gray-200">
-                                                        <span className="text-xs text-gray-500">Campos de sobrecosto registrados:</span>
+                                                    <div className="mt-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                                                        <span className="text-xs text-zinc-500 dark:text-zinc-400">Campos de sobrecosto registrados:</span>
                                                         <div className="flex justify-between">
                                                             <span>Monto sobrecosto:</span>
                                                             <MontoFormateado valor={calculos.montoSobrecosto} />
