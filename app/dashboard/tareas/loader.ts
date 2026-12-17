@@ -541,6 +541,16 @@ export async function getTareaDetail(id: string) {
             }
         }));
 
+        let edificioMapaUrl: string | null = (tareaData as any).mapa_url || null;
+        if (!edificioMapaUrl && tareaData.id_edificio) {
+            const { data: edInfo } = await supabaseAdmin
+                .from("edificios")
+                .select("mapa_url")
+                .eq("id", tareaData.id_edificio)
+                .maybeSingle();
+            edificioMapaUrl = edInfo?.mapa_url || null;
+        }
+
         // 5. TRADUCCIÓN A FORMATO LEGACY (Para no romper el Detail View)
         const tareaLegacy = {
             ...tareaData,
@@ -549,7 +559,8 @@ export async function getTareaDetail(id: string) {
                 nombre: tareaData.nombre_edificio,
                 direccion: tareaData.direccion_edificio,
                 cuit: null,
-                notas: (tareaData as any).notas_edificio || null
+                notas: (tareaData as any).notas_edificio || null,
+                mapa_url: edificioMapaUrl,
             }
         };
 

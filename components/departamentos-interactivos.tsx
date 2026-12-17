@@ -51,6 +51,7 @@ interface DepartamentosInteractivosProps {
   initialTelefonos?: Telefono[]
   initialDepartamentosDisponibles?: Departamento[]
   onDepartamentosChange?: (departamentos: Departamento[]) => void
+  hideTelefonos?: boolean
   className?: string
 }
 
@@ -62,6 +63,7 @@ export function DepartamentosInteractivos({
   initialTelefonos,
   initialDepartamentosDisponibles,
   onDepartamentosChange,
+  hideTelefonos = false,
   className,
 }: DepartamentosInteractivosProps) {
   const [departamentos, setDepartamentos] = useState<Departamento[]>(initialDepartamentos || [])
@@ -1068,7 +1070,7 @@ export function DepartamentosInteractivos({
       </div>
 
       {/* Mostrar teléfonos asociados (Filtrados por pertinencia y claridad) */}
-      {(() => {
+      {!hideTelefonos && (() => {
         const telefonosFiltrados = telefonos.filter(tel => {
           const tieneNombre = tel.nombre_contacto && tel.nombre_contacto.trim() !== "";
           const esDeDeptoVinculado = departamentos.some(d => 

@@ -99,9 +99,10 @@ export function BuildingWizard({ administradores, initialData = {}, mode = 'crea
                 form.setValue("latitud", lat)
                 form.setValue("longitud", lng)
 
-                // Solo setear nombre si está vacío para no sobreescribir edición manual
-                if (!form.getValues("nombre")) {
-                    form.setValue("nombre", name)
+                // En creación, actualizar nombre desde el mapa salvo que el usuario lo haya editado a mano
+                const nombreEditadoManual = Boolean(form.formState.dirtyFields.nombre)
+                if ((mode === 'create' && !nombreEditadoManual) || !form.getValues("nombre")) {
+                    form.setValue("nombre", name, { shouldDirty: false })
                 }
 
                 toast({ title: "Ubicación detectada", description: "Datos actualizados." })
@@ -198,7 +199,7 @@ export function BuildingWizard({ administradores, initialData = {}, mode = 'crea
             )}
             <CardContent>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                    <form onSubmit={form.handleSubmit(onSubmit)} autoComplete="off" className="space-y-6">
 
                         {/* STEP 1: MAPA */}
                         <div className={step === 1 ? "block" : "hidden"}>
@@ -215,7 +216,7 @@ export function BuildingWizard({ administradores, initialData = {}, mode = 'crea
                                             <FormControl>
                                                 <div className="flex gap-2">
                                                     <div className="relative flex-1">
-                                                        <Input placeholder="https://maps.app.goo.gl/..." {...field} />
+                                                        <Input placeholder="https://maps.app.goo.gl/..." autoComplete="off" {...field} />
                                                         {isProcessingMap && <Loader2 className="absolute right-3 top-2.5 h-4 w-4 animate-spin" />}
                                                     </div>
                                                     <Button
@@ -266,6 +267,7 @@ export function BuildingWizard({ administradores, initialData = {}, mode = 'crea
                                             <FormControl>
                                                 <Input
                                                     {...field}
+                                                    autoComplete="off"
                                                     onBlur={() => { field.onBlur(); handleSanitize('nombre') }}
                                                     placeholder="Ej: Edificio Central"
                                                 />
@@ -284,6 +286,7 @@ export function BuildingWizard({ administradores, initialData = {}, mode = 'crea
                                             <FormControl>
                                                 <Input
                                                     {...field}
+                                                    autoComplete="off"
                                                     onBlur={() => { field.onBlur(); handleSanitize('direccion') }}
                                                     placeholder="Ej: Av Corrientes 1234"
                                                 />

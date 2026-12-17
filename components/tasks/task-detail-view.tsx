@@ -275,21 +275,38 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
                             )}
                         </div>
                     </Link>
-                    {tarea.edificios?.id && (
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => {
-                                setNotasEdificioTemp(tarea.edificios?.notas || "")
-                                setNotasEdificioDialogOpen(true)
-                            }}
-                            className="h-7 w-7 shrink-0 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
-                            title={tarea.edificios?.notas ? "Editar nota de atención del edificio" : "Agregar nota de atención del edificio"}
-                        >
-                            <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                    )}
+                    <div className="flex items-center gap-1 shrink-0">
+                        {tarea.edificios?.mapa_url && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                asChild
+                                className="h-7 px-2 sm:px-2.5 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800/60 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                                title="Abrir ubicación en Google Maps"
+                            >
+                                <a href={tarea.edificios.mapa_url} target="_blank" rel="noopener noreferrer">
+                                    <MapPin className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="hidden sm:inline ml-1 text-xs font-medium">Mapa</span>
+                                </a>
+                            </Button>
+                        )}
+                        {tarea.edificios?.id && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                    setNotasEdificioTemp(tarea.edificios?.notas || "")
+                                    setNotasEdificioDialogOpen(true)
+                                }}
+                                className="h-7 w-7 shrink-0 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
+                                title={tarea.edificios?.notas ? "Editar nota de atención del edificio" : "Agregar nota de atención del edificio"}
+                            >
+                                <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                        )}
+                    </div>
                 </div>
 
                 {/* Nota roja de atencion del edificio (solo si existe) */}
@@ -655,27 +672,16 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
                     </div>
 
                     {/* ISLA 5: Panel de Logística (Bento interno) */}
-                    <Card className="border shadow-sm bg-card/60">
-                        <CardHeader className="pb-3 border-b border-border/50">
+                    <Card className="border border-zinc-200 dark:border-zinc-800 shadow-sm bg-white dark:bg-zinc-950 min-w-0">
+                        <CardHeader className="p-3 sm:p-4 border-b border-border/50">
                             <CardTitle className="text-sm font-bold flex items-center gap-2 text-muted-foreground">
                                 <MapPin className="h-4 w-4" /> Logística
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="p-3 sm:p-4 space-y-4 min-w-0">
 
-                            {/* Bento Item: Edificio */}
-                            <div>
-                                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Edificio</h3>
-                                <div className="flex items-center p-3 bg-muted/30 rounded-lg">
-                                    <MapPin className="h-4 w-4 mr-2 text-primary" />
-                                    <Link href={`/dashboard/edificios/${tarea.edificios?.id}`} className="text-sm font-medium hover:text-primary transition-colors line-clamp-1">
-                                        {tarea.edificios?.nombre || 'No especificado'} <span className="text-muted-foreground font-normal">- {tarea.edificios?.direccion || 'Sin dirección'}</span>
-                                    </Link>
-                                </div>
-                            </div>
-
                             {/* Bento Item: Departamentos */}
-                            <div className="pt-2 border-t border-border/50">
+                            <div className="min-w-0">
                                 <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Departamentos</h3>
                                 <DepartamentosInteractivos
                                     tareaId={tarea.id}
@@ -684,6 +690,7 @@ export function TaskDetailView({ initialData }: TaskDetailViewProps) {
                                     initialDepartamentos={tarea.departamentos_json}
                                     initialTelefonos={initialData.contactos}
                                     initialDepartamentosDisponibles={initialData.departamentosDisponibles}
+                                    hideTelefonos
                                     onDepartamentosChange={(deps) => {
                                         setDepartamentosTarea(deps)
                                     }}
