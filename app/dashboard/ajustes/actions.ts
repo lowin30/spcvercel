@@ -91,7 +91,7 @@ export async function pagarAjustesAdministrador(idAdministrador: number) {
   }
 }
 
-export async function pagarAjustesPorFacturas(idsFactura: number[]) {
+export async function pagarAjustesPorFacturas(idsFactura: number[], idAdministrador: number) {
   try {
     const supabase = await createServerClient()
 
@@ -101,6 +101,13 @@ export async function pagarAjustesPorFacturas(idsFactura: number[]) {
       return {
         success: false,
         error: "Acceso denegado. Solo administradores pueden liquidar ajustes."
+      }
+    }
+
+    if (!idAdministrador || !Number.isFinite(idAdministrador) || idAdministrador <= 0) {
+      return {
+        success: false,
+        error: "Debes seleccionar un administrador específico antes de pagar los ajustes.",
       }
     }
 
@@ -117,9 +124,10 @@ export async function pagarAjustesPorFacturas(idsFactura: number[]) {
         id,
         id_factura,
         monto_ajuste,
-        facturas!inner(id, pagada, saldo_pendiente)
+        facturas!inner(id, id_administrador, pagada, saldo_pendiente)
       `)
       .in("id_factura", idsFactura)
+      .eq("facturas.id_administrador", idAdministrador)
       .eq("aprobado", true)
       .eq("pagado", false)
       .or("pagada.eq.true,saldo_pendiente.lte.0", { foreignTable: "facturas" })
@@ -134,7 +142,18 @@ export async function pagarAjustesPorFacturas(idsFactura: number[]) {
     if (!ajustesPendientes || ajustesPendientes.length === 0) {
       return {
         success: false,
-        error: "No hay ajustes pendientes de pago para las facturas seleccionadas.",
+        error: "No hay ajustes pendientes de pago para las facturas seleccionadas de este administrador.",
+      }
+    }
+
+    const hayOtroAdmin = ajustesPendientes.some((a: any) => {
+      const f = Array.isArray(a.facturas) ? a.facturas[0] : a.facturas
+      return Number(f?.id_administrador) !== Number(idAdministrador)
+    })
+    if (hayOtroAdmin) {
+      return {
+        success: false,
+        error: "Solo puedes pagar ajustes de un único administrador a la vez.",
       }
     }
 

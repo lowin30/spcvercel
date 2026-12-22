@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react"
 import { Button } from "@/components/ui/button"
 import { AjustesList } from "@/components/ajustes-list"
-import { Search, Loader2, DollarSign, FileText, CheckCircle, Clock, CreditCard } from "lucide-react"
+import { Search, Loader2, DollarSign, FileText, CheckCircle, Clock, CreditCard, AlertTriangle } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -191,8 +191,9 @@ export default function AjustesClient({ user, initialFacturas, initialAdministra
         });
     }, [facturasBase, searchQuery]);
 
+    const tieneAdminSeleccionado = Boolean(filtroAdmin && filtroAdmin > 0)
     const administradorSeleccionado = administradores.find(a => a.id === filtroAdmin)
-    const facturasAdminPendientes = filtroAdmin && filtroAdmin !== 0
+    const facturasAdminPendientes = tieneAdminSeleccionado
         ? (facturasBase || []).filter((f: any) => {
             const pendientes = typeof f.total_ajustes_pendientes === 'string'
                 ? parseFloat(f.total_ajustes_pendientes as any)
@@ -202,7 +203,7 @@ export default function AjustesClient({ user, initialFacturas, initialAdministra
                 ? parseFloat(f.saldo_pendiente as any)
                 : (f.saldo_pendiente ?? 0)
             const saldoCero = Number.isFinite(saldoVal) ? saldoVal <= 0 : false
-            return (pendientes || 0) > 0 && (pagadaBool || saldoCero)
+            return f.id_administrador === filtroAdmin && (pendientes || 0) > 0 && (pagadaBool || saldoCero)
         })
         : []
 
@@ -212,6 +213,14 @@ export default function AjustesClient({ user, initialFacturas, initialAdministra
     }, 0)
 
     const handleAbrirSeleccion = () => {
+        if (!tieneAdminSeleccionado) {
+            toast.warning("Selecciona un administrador específico para poder pagar los ajustes.")
+            return
+        }
+        if (facturasAdminPendientes.length === 0) {
+            toast.warning("Este administrador no tiene ajustes pendientes para liquidar en la vista actual.")
+            return
+        }
         setSeleccionIds(facturasAdminPendientes.map((f: any) => f.id))
         setSeleccionOpen(true)
     }
@@ -221,8 +230,8 @@ export default function AjustesClient({ user, initialFacturas, initialAdministra
     }
 
     const handlePagarSeleccionadas = async () => {
-        if (!filtroAdmin || filtroAdmin === 0) {
-            toast.error("Selecciona un administrador")
+        if (!tieneAdminSeleccionado || !filtroAdmin) {
+            toast.warning("Selecciona un administrador específico para poder pagar los ajustes.")
             return
         }
         if (!seleccionIds || seleccionIds.length === 0) {
@@ -231,20 +240,24 @@ export default function AjustesClient({ user, initialFacturas, initialAdministra
         }
 
         const seleccionFacturas = (facturasAdminPendientes || []).filter((f: any) => seleccionIds.includes(f.id))
+        if (seleccionFacturas.length === 0) {
+            toast.error("No hay facturas válidas seleccionadas para este administrador.")
+            return
+        }
         const totalSeleccion = seleccionFacturas.reduce((sum: number, f: any) => {
             const val = typeof f.total_ajustes_pendientes === 'string' ? parseFloat(f.total_ajustes_pendientes as any) : (f.total_ajustes_pendientes || 0)
             return sum + (val || 0)
         }, 0)
 
         const confirmacion = confirm(
-            `¿Confirmar pago de $${totalSeleccion.toLocaleString("es-AR")} en ajustes de ${administradorSeleccionado?.nombre}?\n\n` +
+            `¿Confirmar pago de $${Math.round(totalSeleccion).toLocaleString("es-AR", { maximumFractionDigits: 0 })} en ajustes de ${administradorSeleccionado?.nombre}?\n\n` +
             `Facturas seleccionadas: ${seleccionFacturas.length}`
         )
         if (!confirmacion) return
 
         setPagandoAjustes(true)
         try {
-            const result = await pagarAjustesPorFacturas(seleccionIds)
+            const result = await pagarAjustesPorFacturas(seleccionIds, filtroAdmin)
             if (result.success) {
                 toast.success(
                     `✅ Se pagaron $${result.data?.totalPagado.toLocaleString("es-AR")} en ${result.data?.cantidadAjustes} ajustes`
@@ -336,7 +349,7 @@ export default function AjustesClient({ user, initialFacturas, initialAdministra
         }
     }
 
-    const formatCurrency = (amount: number) => `$${amount.toLocaleString("es-AR")}`
+    const formatCurrency = (amount: number) => `$${Math.round(amount || 0).toLocaleString("es-AR", { maximumFractionDigits: 0 })}`
 
     return (
         <div className="space-y-6">
@@ -477,7 +490,12 @@ export default function AjustesClient({ user, initialFacturas, initialAdministra
                             <label className="text-sm font-medium mb-2 block">Administrador</label>
                             <Select
                                 value={filtroAdmin?.toString() || "0"}
-                                onValueChange={(v) => setFiltroAdmin(parseInt(v) || null)}
+                                onValueChange={(v) => {
+                                    const nextId = parseInt(v) || null
+                                    setFiltroAdmin(nextId)
+                                    setSeleccionOpen(false)
+                                    setSeleccionIds([])
+                                }}
                             >
                                 <SelectTrigger>
                                     <SelectValue placeholder="Todos" />
@@ -496,23 +514,46 @@ export default function AjustesClient({ user, initialFacturas, initialAdministra
                 </CardContent>
             </Card>
 
-            {filtroAdmin && filtroAdmin !== 0 && facturasAdminPendientes.length > 0 && (
-                <Card className="border-orange-200 bg-orange-50/50">
-                    <CardHeader>
-                        <CardTitle className="text-orange-900">
+            {!tieneAdminSeleccionado && vistaActual === 'pendientes' && cantidadPendientes > 0 && (
+                <Card className="border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30">
+                    <CardHeader className="p-4 pb-2">
+                        <CardTitle className="text-sm sm:text-base flex items-center gap-2 text-amber-900 dark:text-amber-200">
+                            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                            Selecciona un administrador para pagar ajustes
+                        </CardTitle>
+                        <CardDescription className="text-xs sm:text-sm text-amber-800 dark:text-amber-300/90">
+                            Los pagos se realizan por separado para cada administrador. Elige uno en el filtro &quot;Administrador&quot; antes de liquidar.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-4 pt-2">
+                        <Button
+                            onClick={handleAbrirSeleccion}
+                            variant="outline"
+                            className="w-full sm:w-auto border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40"
+                        >
+                            <CreditCard className="mr-2 h-4 w-4" /> Pagar Ajustes
+                        </Button>
+                    </CardContent>
+                </Card>
+            )}
+
+            {tieneAdminSeleccionado && facturasAdminPendientes.length > 0 && (
+                <Card className="border-orange-200 dark:border-orange-800 bg-orange-50/50 dark:bg-orange-950/20">
+                    <CardHeader className="p-4 pb-2">
+                        <CardTitle className="text-sm sm:text-base text-orange-900 dark:text-orange-200">
                             💰 Ajustes Pendientes - {administradorSeleccionado?.nombre}
                         </CardTitle>
-                        <CardDescription>
-                            Total a pagar: <span className="font-bold text-orange-600 text-lg">{formatCurrency(totalAdminPendiente)}</span>
+                        <CardDescription className="text-xs sm:text-sm text-orange-800 dark:text-orange-300/90">
+                            Total a pagar: <span className="font-bold text-orange-600 dark:text-orange-400 text-base sm:text-lg">{formatCurrency(totalAdminPendiente)}</span>
                             <br />
                             {facturasAdminPendientes.length} factura{facturasAdminPendientes.length !== 1 ? 's' : ''}
                         </CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="p-4 pt-2">
                         <Button
                             onClick={handleAbrirSeleccion}
                             disabled={pagandoAjustes}
-                            className="w-full sm:w-auto bg-orange-600 hover:bg-orange-700"
+                            className="w-full sm:w-auto bg-orange-600 hover:bg-orange-700 text-white"
                         >
                             {pagandoAjustes ? (
                                 <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Procesando...</>
