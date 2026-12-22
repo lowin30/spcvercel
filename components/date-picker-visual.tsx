@@ -51,10 +51,15 @@ export function DatePickerVisual({
           type="date"
           value={selectedDate ? format(selectedDate, 'yyyy-MM-dd') : ''}
           onChange={(e) => {
-            const newDate = e.target.value ? new Date(e.target.value) : null
+            let newDate: Date | null = null
+            if (e.target.value) {
+              // Parsear YYYY-MM-DD en hora local para evitar desfase de -1 dia por UTC (ej: GMT-3 Argentina)
+              const [year, month, day] = e.target.value.split('-').map(Number)
+              newDate = new Date(year, (month || 1) - 1, day || 1)
+            }
             if (newDate && timeValue) {
               const [hours, minutes] = timeValue.split(':').map(Number)
-              newDate.setHours(hours || 0, minutes || 0)
+              newDate.setHours(hours || 0, minutes || 0, 0, 0)
             } else if (newDate) {
               newDate.setHours(9, 0, 0, 0) // Hora predeterminada
               setTimeValue('09:00')

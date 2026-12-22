@@ -264,14 +264,29 @@ export function TaskWizard({
     }, [currentStep])
 
     // --- Submit Handler ---
+    const formatLocalFechaVisita = (value: Date | string | null | undefined): string | null => {
+        if (!value) return null
+        if (typeof value === 'string') return value
+        const y = value.getFullYear()
+        const m = String(value.getMonth() + 1).padStart(2, '0')
+        const d = String(value.getDate()).padStart(2, '0')
+        const hh = String(value.getHours()).padStart(2, '0')
+        const mm = String(value.getMinutes()).padStart(2, '0')
+        return `${y}-${m}-${d} ${hh}:${mm}:00`
+    }
+
     const handleSubmit = async () => {
         setIsSubmitting(true)
         try {
+            const payload = {
+                ...formData,
+                fecha_visita: formatLocalFechaVisita(formData.fecha_visita),
+            }
             if (mode === 'edit' && taskId) {
                 // UPDATE LOGIC
                 const { updateTask } = await import('@/app/dashboard/tareas/actions')
                 const res = await updateTask(taskId, {
-                    ...formData,
+                    ...payload,
                     // Transform fields as needed by action
                     departamentos_ids: formData.departamentos_ids.map(Number)
                 })
@@ -291,7 +306,7 @@ export function TaskWizard({
                 // Importamos la acción de servidor para asegurar sanitización
                 const { createTask } = await import('@/app/dashboard/tareas/actions')
 
-                const res = await createTask(formData)
+                const res = await createTask(payload)
 
                 if (!res.success) throw new Error(res.error)
 
