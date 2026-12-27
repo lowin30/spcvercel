@@ -13,6 +13,7 @@ const RequestSchema = z.object({
     titulo_tarea: z.string().optional().nullable(),
     descripcion_tarea: z.string().optional().nullable(),
     nota_pb: z.string().optional().nullable(),
+    departamentos: z.string().optional().nullable(),
 })
 
 const AIItemSchema = z.object({
@@ -120,13 +121,15 @@ REGLAS ESTRICTAS:
 2. Si un trabajo coincide con un producto del catálogo, devolvé exactamente su "producto_id" (UUID literal del catálogo).
 3. Si un trabajo NO coincide bien con ningún producto, o el producto tiene SIN_PRECIO, devolvé "producto_id": null y "requiere_cotizar": true.
 4. No dupliques trabajos ni cobres material dos veces. Prestá atención a si las notas aclaran "(M.O)", "solo mano de obra" o "M.O y material".
-5. Redactá "descripcion_redaccion" tomando SIEMPRE como base la "desc_base" real del producto elegido (si tiene), conservando su alcance y frases clave (ej: cantidad de manos, materiales incluidos, "total M.O y material", etc.). Solo sumale o adaptá los detalles puntuales de la tarea/PB (ej: departamento/piso, sector afectado, retiro de material flojo por filtración, etc.). Únicamente redactá desde cero si "producto_id" es null ("a cotizar") o el producto no tiene "desc_base".
+5. Redactá "descripcion_redaccion" tomando SIEMPRE como base la "desc_base" real del producto elegido (si tiene), conservando su alcance y frases clave (ej: cantidad de manos, materiales incluidos, "total M.O y material", etc.). Solo sumale o adaptá los detalles puntuales de la tarea/PB (ej: sector afectado, retiro de material flojo por filtración, etc.). Únicamente redactá desde cero si "producto_id" es null ("a cotizar") o el producto no tiene "desc_base".
+6. Si se informa departamento/unidad (ej: "5C"), agregalo ÚNICAMENTE al final de la descripción del PRIMER ítem (no lo repitas en los demás ítems).
 6. Usá "es_material": false para servicios/mano de obra y true SOLO si el ítem es puramente compra/provisión de material separado.
 7. En "preguntas", hacé preguntas cortas (0 a 3) SOLO si falta un dato que cambia el precio o alcance (ej: m² aproximados, si incluye pintura, etc.).
 8. Devolvé únicamente JSON válido según el esquema.`
 
         const contexto = [
             parsedReq.data.titulo_tarea ? `Título de tarea: ${parsedReq.data.titulo_tarea}` : null,
+            parsedReq.data.departamentos ? `Departamento/Unidad: ${parsedReq.data.departamentos}` : null,
             parsedReq.data.descripcion_tarea ? `Descripción de tarea: ${parsedReq.data.descripcion_tarea}` : null,
             parsedReq.data.nota_pb ? `Nota del presupuesto base (supervisor): ${parsedReq.data.nota_pb}` : null,
             `Notas del administrador:\n${parsedReq.data.notas}`,
@@ -184,13 +187,24 @@ REGLAS ESTRICTAS:
         }
 
         // Cruzar cada producto_id contra el catálogo real en servidor (la IA nunca fija precios)
-        const itemsEnriquecidos = validated.data.items.map((aiItem) => {
+        const deptoLabel = (parsedReq.data.departamentos || "").trim()
+        const itemsEnriquecidos = validated.data.items.map((aiItem, idx) => {
             const prod = aiItem.producto_id ? catalogoMap.get(aiItem.producto_id) : null
             const precioReal = prod ? Math.round(Number(prod.precio) || 0) : 0
             const sinPrecio = !prod || precioReal <= 0
+            let descripcionFinal = aiItem.descripcion_redaccion.trim()
+
+            // Garantizar que el departamento figure al final del primer ítem
+            if (idx === 0 && deptoLabel) {
+                const escaped = deptoLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+                const yaLoIncluyeAlFinal = new RegExp(`\\b${escaped}\\b\\)?\\.?$`, "i").test(descripcionFinal)
+                if (!yaLoIncluyeAlFinal) {
+                    descripcionFinal = `${descripcionFinal.replace(/\.$/, "")}. Dpto ${deptoLabel}`
+                }
+            }
 
             return {
-                descripcion: aiItem.descripcion_redaccion,
+                descripcion: descripcionFinal,
                 cantidad: Math.max(1, Math.round(aiItem.cantidad)),
                 precio: sinPrecio ? 0 : precioReal,
                 es_material: aiItem.es_material,

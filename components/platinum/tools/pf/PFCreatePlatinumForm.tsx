@@ -142,6 +142,13 @@ export function PFCreatePlatinumForm({ task, catalogs, initialPb, initialData }:
         setIaNotas(partes.join("\n\n"))
     }
 
+    const departamentosLabel = Array.isArray(task?.departamentos_json)
+        ? task.departamentos_json
+            .map((d: any) => d?.codigo)
+            .filter(Boolean)
+            .join(", ")
+        : ""
+
     const handleGenerarBorradorIA = async () => {
         if (iaNotas.trim().length < 3) {
             toast.error("Escribí o pegá notas del trabajo antes de generar el borrador.")
@@ -157,6 +164,7 @@ export function PFCreatePlatinumForm({ task, catalogs, initialPb, initialData }:
                     titulo_tarea: task?.titulo || null,
                     descripcion_tarea: task?.descripcion || null,
                     nota_pb: initialPb?.nota_pb || null,
+                    departamentos: departamentosLabel || null,
                 }),
             })
             const data = await res.json()
@@ -213,6 +221,61 @@ export function PFCreatePlatinumForm({ task, catalogs, initialPb, initialData }:
     const totalManoObra = items.filter(i => !i.es_material).reduce((s, i) => s + (i.cantidad * i.precio), 0)
     const descuentoSugerido = Math.round(totalManoObra * 0.10) // helper 10% de MO
     const totalFinal = Math.max(0, totalMateriales + totalManoObra - descuentoMonto)
+
+    // Referencia del Presupuesto Base (supervisor) para no cobrar por debajo
+    const pbMateriales = Math.round(Number(initialPb?.materiales) || 0)
+    const pbManoObra = Math.round(Number(initialPb?.mano_obra) || 0)
+    const pbTotal = Math.round(Number(initialPb?.total ?? (pbMateriales + pbManoObra)) || 0)
+    const tienePbReferencia = Boolean(initialPb && pbTotal > 0)
+    const diferenciaVsPb = totalFinal - pbTotal
+    const porDebajoPb = tienePbReferencia && totalFinal < pbTotal
+
+    const fmtMoney = (v: number) => `$ ${Math.round(v || 0).toLocaleString("es-AR", { maximumFractionDigits: 0 })}`
+
+    const renderReferenciaPB = (compacto = false) => {
+        if (!tienePbReferencia) return null
+        return (
+            <div
+                className={`rounded-xl border p-3 space-y-1.5 min-w-0 ${
+                    porDebajoPb
+                        ? 'border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30'
+                        : 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/25'
+                }`}
+            >
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                    <span className={`text-[11px] font-bold uppercase tracking-wider truncate ${
+                        porDebajoPb ? 'text-red-700 dark:text-red-300' : 'text-emerald-800 dark:text-emerald-300'
+                    }`}>
+                        ref. pb {initialPb?.code ? `(${initialPb.code})` : ''}
+                    </span>
+                    <span className={`text-sm font-black tabular-nums shrink-0 ${
+                        porDebajoPb ? 'text-red-700 dark:text-red-300' : 'text-zinc-900 dark:text-zinc-100'
+                    }`}>
+                        {fmtMoney(pbTotal)}
+                    </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-zinc-600 dark:text-zinc-400 tabular-nums">
+                    <span>Mat: {fmtMoney(pbMateriales)} · M.O: {fmtMoney(pbManoObra)}</span>
+                    <span className={`font-bold ${
+                        porDebajoPb ? 'text-red-700 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300'
+                    }`}>
+                        {diferenciaVsPb >= 0 ? `+${fmtMoney(diferenciaVsPb)} sobre pb` : `-${fmtMoney(Math.abs(diferenciaVsPb))} bajo pb`}
+                    </span>
+                </div>
+                {porDebajoPb && (
+                    <p className="text-[11px] font-semibold text-red-700 dark:text-red-300 flex items-center gap-1 pt-0.5">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                        cuidado: estás cobrando menos que el presupuesto base.
+                    </p>
+                )}
+                {!compacto && initialPb?.nota_pb && (
+                    <p className="text-[11px] text-zinc-600 dark:text-zinc-400 italic pt-1 border-t border-zinc-200/70 dark:border-zinc-800 line-clamp-2">
+                        {initialPb.nota_pb}
+                    </p>
+                )}
+            </div>
+        )
+    }
 
     const handleAddItem = (item: any) => {
         setItems([...items, { ...item, id: crypto.randomUUID() }])
@@ -321,6 +384,13 @@ export function PFCreatePlatinumForm({ task, catalogs, initialPb, initialData }:
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+                    {/* Referencia rapida PB - visible arriba en movil */}
+                    {tienePbReferencia && (
+                        <div className="lg:hidden min-w-0">
+                            {renderReferenciaPB(true)}
+                        </div>
+                    )}
+
                     {/* Editor de Ítems (Lado Izquierdo) */}
                     <div className="lg:col-span-2 space-y-4 min-w-0">
                         {/* Asistente Borrador IA (Groq) */}
@@ -834,6 +904,13 @@ export function PFCreatePlatinumForm({ task, catalogs, initialPb, initialData }:
                                             </p>
                                         )}
                                     </div>
+
+                                    {/* Referencia PB en vivo (PC y resumen) */}
+                                    {tienePbReferencia && (
+                                        <div className="pt-2">
+                                            {renderReferenciaPB(false)}
+                                        </div>
+                                    )}
                                 </div>
 
                                 <Button 
