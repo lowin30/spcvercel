@@ -549,9 +549,24 @@ export function PFCreatePlatinumForm({ task, catalogs, initialPb, initialData }:
                                                             const origen = item.origen_precio || prodInfo?.origen_precio
                                                             const badge = origen ? getOrigenBadge(origen) : null
                                                             return (
-                                                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold border ${badge ? badge.cls : 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700'}`}>
-                                                                    {code ? `#${code}` : 'vinculado'}{badge ? ` · ${badge.label}` : ''}
-                                                                </span>
+                                                                <>
+                                                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold border ${badge ? badge.cls : 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700'}`}>
+                                                                        {code ? `#${code}` : 'vinculado'}{badge ? ` · ${badge.label}` : ''}
+                                                                    </span>
+                                                                    {prodInfo?.descripcion && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => {
+                                                                                updateItem(item.id, 'descripcion', prodInfo.descripcion)
+                                                                                toast.success("Descripción original del catálogo aplicada.")
+                                                                            }}
+                                                                            className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline px-1"
+                                                                            title="Reemplazar por la descripción original guardada en el catálogo"
+                                                                        >
+                                                                            usar desc. catálogo
+                                                                        </button>
+                                                                    )}
+                                                                </>
                                                             )
                                                         })() : (
                                                             <Button

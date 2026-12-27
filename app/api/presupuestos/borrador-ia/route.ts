@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
             catalogoMap.set(String(p.id), p)
             const cat = p.categorias_productos?.nombre || "Sin categoría"
             const kw = p.palabras_clave ? ` | claves: ${p.palabras_clave}` : ""
-            const desc = p.descripcion ? ` | desc: ${p.descripcion.slice(0, 140)}` : ""
+            const desc = p.descripcion ? ` | desc_base: ${p.descripcion.replace(/\s+/g, " ").trim()}` : ""
             const flagPrecio = !p.precio || p.precio <= 0 ? " | SIN_PRECIO" : ""
             return `- id: "${p.id}" | #${p.code} [${cat}] ${p.nombre}${kw}${desc}${flagPrecio}`
         }).join("\n")
@@ -120,7 +120,7 @@ REGLAS ESTRICTAS:
 2. Si un trabajo coincide con un producto del catálogo, devolvé exactamente su "producto_id" (UUID literal del catálogo).
 3. Si un trabajo NO coincide bien con ningún producto, o el producto tiene SIN_PRECIO, devolvé "producto_id": null y "requiere_cotizar": true.
 4. No dupliques trabajos ni cobres material dos veces. Prestá atención a si las notas aclaran "(M.O)", "solo mano de obra" o "M.O y material".
-5. Redactá "descripcion_redaccion" de forma clara, profesional y en español de Argentina, integrando los detalles del departamento/sector (ej: "baño 5C", "cocina", etc.).
+5. Redactá "descripcion_redaccion" tomando SIEMPRE como base la "desc_base" real del producto elegido (si tiene), conservando su alcance y frases clave (ej: cantidad de manos, materiales incluidos, "total M.O y material", etc.). Solo sumale o adaptá los detalles puntuales de la tarea/PB (ej: departamento/piso, sector afectado, retiro de material flojo por filtración, etc.). Únicamente redactá desde cero si "producto_id" es null ("a cotizar") o el producto no tiene "desc_base".
 6. Usá "es_material": false para servicios/mano de obra y true SOLO si el ítem es puramente compra/provisión de material separado.
 7. En "preguntas", hacé preguntas cortas (0 a 3) SOLO si falta un dato que cambia el precio o alcance (ej: m² aproximados, si incluye pintura, etc.).
 8. Devolvé únicamente JSON válido según el esquema.`
