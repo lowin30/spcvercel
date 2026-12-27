@@ -103,10 +103,15 @@ export async function loadPFCatalogs() {
     const user = await validateSessionAndGetUser()
     if (user.rol !== 'admin') return null
 
-    const [adminsRes, edificiosRes, productosRes, supervisoresRes] = await Promise.all([
+    const [adminsRes, edificiosRes, productosRes, categoriasRes, supervisoresRes] = await Promise.all([
         supabaseAdmin.from('administradores').select('id, nombre').order('nombre'),
         supabaseAdmin.from('edificios').select('id, nombre, id_administrador').order('nombre'),
-        supabaseAdmin.from('productos').select('*').order('nombre'),
+        supabaseAdmin
+            .from('productos')
+            .select('id, code, nombre, descripcion, precio, categoria_id, activo, origen_precio, palabras_clave, historial_precios, categorias_productos(id, nombre)')
+            .eq('activo', true)
+            .order('nombre'),
+        supabaseAdmin.from('categorias_productos').select('id, nombre').order('nombre'),
         supabaseAdmin.from('usuarios').select('id, email').eq('rol', 'supervisor').order('email'),
     ])
 
@@ -114,6 +119,7 @@ export async function loadPFCatalogs() {
         administradores: (adminsRes.data || []).map(a => ({ id: a.id.toString(), nombre: a.nombre })),
         edificios: edificiosRes.data || [],
         productos: productosRes.data || [],
+        categorias: categoriasRes.data || [],
         supervisores: (supervisoresRes.data || []).map(s => ({ id: s.id, email: s.email })),
     }
 }

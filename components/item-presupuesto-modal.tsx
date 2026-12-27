@@ -31,6 +31,7 @@ interface ItemPresupuestoModalProps {
   onSave: (item: Omit<ItemPresupuesto, "id">) => void
   editingItem?: ItemPresupuesto
   productosInyectados?: any[]
+  categoriasInyectadas?: any[]
 }
 
 
@@ -39,7 +40,8 @@ export function ItemPresupuestoModal({
   setOpen,
   onSave,
   editingItem,
-  productosInyectados
+  productosInyectados,
+  categoriasInyectadas
 }: ItemPresupuestoModalProps) {
 
   // Estado para los campos del formulario
@@ -104,8 +106,7 @@ export function ItemPresupuestoModal({
     setPrecioMostrado(new Intl.NumberFormat('es-ES').format(selectedPrecio))
     setProductoId(producto.id)
     setEsProducto(true)
-    setEsMaterial(true)
-    setActiveTab("manual") // Cambiar a la pestaña manual para editar
+    setActiveTab("manual") // Cambiar a la pestaña manual para editar (es_material lo define el usuario)
   }
 
   const handlePrecioChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -158,6 +159,7 @@ export function ItemPresupuestoModal({
               onSelect={handleProductSelect}
               buttonLabel="Buscar Producto"
               productosInyectados={productosInyectados}
+              categoriasInyectadas={categoriasInyectadas}
             />
 
 
