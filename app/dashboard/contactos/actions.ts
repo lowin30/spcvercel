@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 
 import { createServerClient } from '@/lib/supabase-server';
+import { validateSessionAndGetUser } from '@/lib/auth-bridge';
 
 const formSchema = z.object({
   departamento_id: z.string(),
@@ -18,6 +19,11 @@ const formSchema = z.object({
 });
 
 export async function createContactos(formData: z.infer<typeof formSchema>) {
+  const user = await validateSessionAndGetUser();
+  if (!user || !['admin', 'supervisor'].includes(user.rol)) {
+    return { message: 'No autorizado para crear contactos.' };
+  }
+
   const supabase = await createServerClient();
 
   // Validar datos con Zod
@@ -45,14 +51,14 @@ export async function createContactos(formData: z.infer<typeof formSchema>) {
   const edId = (depto.edificios as any).id;
   const depCode = depto.codigo;
 
-  const normalizeForSlug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ñ/g, 'n').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const contactosParaGuardar = telefonos.map((tel) => {
+    // Formato legible con espacios: edificio depto nombreReal relacion
+    const nombreCompuesto = [edName, depCode, tel.nombre_contacto.trim(), tel.relacion.trim()]
+      .filter(Boolean)
+      .join(' ');
 
-  const contactosParaGuardar = telefonos.map((tel, index) => {
-    // Generación de slug quirúrgico
-    const slugBase = `${normalizeForSlug(edName)}-${normalizeForSlug(depCode)}-${normalizeForSlug(tel.nombre_contacto)}-${Date.now()}-${index}`;
-    
     return {
-      nombre: slugBase, // Slug único
+      nombre: nombreCompuesto,
       'nombreReal': tel.nombre_contacto,
       telefono: tel.numero,
       tipo_padre: 'edificio',

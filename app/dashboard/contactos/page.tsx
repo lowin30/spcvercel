@@ -88,8 +88,8 @@ export default function ContactosPage() {
   const [departamentosFiltrados, setDepartamentosFiltrados] = useState<Departamento[]>([])
   const [telefonosFiltrados, setTelefonosFiltrados] = useState<Telefono[]>([])
 
-  // Determinar si el usuario puede crear/editar contactos
-  const canCreateContact = userDetails?.rol === "admin"
+  // Determinar si el usuario puede crear/editar contactos (admin y supervisor)
+  const canCreateContact = userDetails?.rol === "admin" || userDetails?.rol === "supervisor"
   const canEditContact = userDetails?.rol === "admin" || userDetails?.rol === "supervisor"
   const canDeleteContact = userDetails?.rol === "admin"
 

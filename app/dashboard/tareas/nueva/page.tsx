@@ -1,4 +1,4 @@
-import { TaskWizard } from "@/components/tasks/task-wizard"
+import { NuevaTareaClient } from "@/components/tasks/nueva-tarea-client"
 import { Button } from "@/components/ui/button"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
@@ -28,7 +28,7 @@ export default async function NuevaTareaPage(props: { searchParams?: Promise<{ [
         <h1 className="text-2xl font-bold tracking-tight">Nueva Tarea</h1>
       </div>
 
-      <TaskWizard
+      <NuevaTareaClient
         returnTo={returnTo}
         defaultValues={defaultValues}
         administradores={administradores}
@@ -36,7 +36,6 @@ export default async function NuevaTareaPage(props: { searchParams?: Promise<{ [
         trabajadores={trabajadores}
         currentUserRol={currentUserRol || undefined}
         currentUserId={currentUserId || undefined}
-      // onSuccess handled by Wizard default or we can pass a redirect action if needed (but Wizard uses router).
       />
     </div>
   )

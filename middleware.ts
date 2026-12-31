@@ -44,16 +44,28 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname === '/manifest.json'
 
   // 3. Obtener sesión de Supabase
-  const { data: { user } } = !isPublicRoute 
+  const { data: { user } } = !isPublicRoute
     ? await supabase.auth.getUser()
     : { data: { user: null } }
 
   // v100.0: Delegar recuperación de sesión al cliente en localhost
   const isLocalhost = request.nextUrl.hostname === 'localhost' || request.nextUrl.hostname === '127.0.0.1';
+  const isDev = process.env.NODE_ENV === 'development';
+
+  const getDevRedirectUrl = (pathname: string) => {
+    const forwardedHost = request.headers.get('x-forwarded-host')
+    const hostHeader = forwardedHost || request.headers.get('host')
+    const proto = request.headers.get('x-forwarded-proto') || request.nextUrl.protocol.replace(':', '')
+    if (hostHeader) return new URL(pathname, `${proto}://${hostHeader}`)
+    const url = request.nextUrl.clone()
+    url.pathname = pathname
+    return url
+  }
 
   // Si no hay usuario y la ruta no es pública
   if (!user && !isPublicRoute) {
     // Redirección fuerte por seguridad SSR en todos los entornos
+    if (isDev) return NextResponse.redirect(getDevRedirectUrl('/login'))
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)
@@ -61,8 +73,9 @@ export async function middleware(request: NextRequest) {
 
   // Si hay usuario o se detecta la cookie de Supabase en crudo y está en /login, forzar dashboard
   const hasAuthToken = request.cookies.getAll().some(c => c.name.startsWith('sb-') && c.name.endsWith('-auth-token'));
-  
+
   if ((user || hasAuthToken) && request.nextUrl.pathname === '/login') {
+    if (isDev) return NextResponse.redirect(getDevRedirectUrl('/dashboard'))
     const url = request.nextUrl.clone()
     url.pathname = '/dashboard'
     return NextResponse.redirect(url)

@@ -43,7 +43,26 @@ export function extractCoordinatesFromUrl(url: string) {
         }
       }
     } catch {}
-    // Formato: https://www.google.com/maps/place/.../@-34.5540198,-58.4581435,15z/...
+    // Prioridad 1: Formatos de pin exacto dentro de 'data=' con "!3dLAT!4dLNG" (orden lat, lng)
+    const d34 = url.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)
+    if (d34 && d34[1] && d34[2]) {
+      return {
+        lat: Number.parseFloat(d34[1]),
+        lng: Number.parseFloat(d34[2]),
+      }
+    }
+
+    // Prioridad 2: Formatos dentro de 'data=' con "!2dLNG!3dLAT" (orden lng, lat)
+    const d23 = url.match(/!2d(-?\d+\.\d+)!3d(-?\d+\.\d+)/)
+    if (d23 && d23[1] && d23[2]) {
+      return {
+        lat: Number.parseFloat(d23[2]),
+        lng: Number.parseFloat(d23[1]),
+      }
+    }
+
+    // Prioridad 3: Formato '@lat,lng' (centro de vista, usar solo si no existe !3d/!4d ni !2d/!3d)
+    // https://www.google.com/maps/place/.../@-34.5540198,-58.4581435,15z/...
     const placePattern = /@(-?\d+\.\d+),(-?\d+\.\d+)/
     const placeMatch = url.match(placePattern)
     if (placeMatch && placeMatch[1] && placeMatch[2]) {
@@ -72,26 +91,6 @@ export function extractCoordinatesFromUrl(url: string) {
         lng: Number.parseFloat(searchMatch[2]),
       }
     }
-
-    // Formatos dentro de 'data=' con "!3dLAT!4dLNG" (orden lat, lng)
-    const d34 = url.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)
-    if (d34 && d34[1] && d34[2]) {
-      return {
-        lat: Number.parseFloat(d34[1]),
-        lng: Number.parseFloat(d34[2]),
-      }
-    }
-
-    // Formatos dentro de 'data=' con "!2dLNG!3dLAT" (orden lng, lat)
-    const d23 = url.match(/!2d(-?\d+\.\d+)!3d(-?\d+\.\d+)/)
-    if (d23 && d23[1] && d23[2]) {
-      return {
-        lat: Number.parseFloat(d23[2]),
-        lng: Number.parseFloat(d23[1]),
-      }
-    }
-
-    return null
 
     return null
   } catch (error) {
