@@ -12,8 +12,9 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toast } from "@/components/ui/use-toast"
-import { Loader2, MapPin, Save, Building, ArrowRight, ArrowLeft } from "lucide-react"
+import { Loader2, MapPin, Save, Building, ArrowRight, ArrowLeft, AlertTriangle, Search } from "lucide-react"
 import { createBuilding, updateBuilding } from "@/app/dashboard/edificios/actions"
+import { revisarDuplicadosEdificioAction, type EdificioDuplicado } from "@/app/dashboard/ia-entidades-actions"
 import { sanitizeText, cn } from "@/lib/utils"
 import { createClient } from "@/lib/supabase-client"
 
@@ -53,6 +54,9 @@ export function BuildingWizard({ administradores, initialData = {}, mode = 'crea
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [lastProcessedUrl, setLastProcessedUrl] = useState<string | null>(null)
     const [adminsList, setAdminsList] = useState<Administrador[]>(administradores)
+    const [checkingDup, setCheckingDup] = useState(false)
+    const [dupChecked, setDupChecked] = useState(false)
+    const [duplicados, setDuplicados] = useState<EdificioDuplicado[]>([])
 
     useEffect(() => {
         if (administradores.length === 0) {
@@ -152,8 +156,44 @@ export function BuildingWizard({ administradores, initialData = {}, mode = 'crea
         }
     }
 
+    const handleCheckDuplicados = async () => {
+        const nombreVal = (form.getValues("nombre") || "").trim()
+        const dirVal = (form.getValues("direccion") || "").trim()
+        const adminVal = form.getValues("id_administrador")
+        if (nombreVal.length < 3 && dirVal.length < 3) {
+            toast({ title: "Faltan datos", description: "Ingresá nombre o dirección para revisar duplicados.", variant: "destructive" })
+            return []
+        }
+        setCheckingDup(true)
+        const res = await revisarDuplicadosEdificioAction({
+            nombre: nombreVal,
+            direccion: dirVal || null,
+            id_administrador: adminVal && adminVal !== "0" ? Number(adminVal) : null,
+            excluir_id: mode === 'edit' && initialData?.id ? Number(initialData.id) : null,
+        })
+        setCheckingDup(false)
+        setDupChecked(true)
+        if (!res.success) {
+            toast({ title: "Error", description: res.error || "No se pudo revisar duplicados.", variant: "destructive" })
+            return []
+        }
+        setDuplicados(res.duplicados)
+        return res.duplicados
+    }
+
     // Submit
     const onSubmit = async (values: z.infer<typeof formSchema>) => {
+        if (mode === 'create' && !dupChecked) {
+            const encontrados = await handleCheckDuplicados()
+            if (encontrados.length > 0) {
+                toast({
+                    title: "Posible edificio duplicado",
+                    description: `Se encontraron ${encontrados.length} edificio(s) parecido(s). Revisá antes de confirmar.`,
+                    variant: "destructive",
+                })
+                return
+            }
+        }
         setIsSubmitting(true)
         try {
             let result
@@ -295,6 +335,50 @@ export function BuildingWizard({ administradores, initialData = {}, mode = 'crea
                                         </FormItem>
                                     )}
                                 />
+                                {mode === 'create' && (
+                                    <div className="space-y-2 pt-1">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={handleCheckDuplicados}
+                                            disabled={checkingDup}
+                                            className="h-8 text-xs"
+                                        >
+                                            {checkingDup ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1.5 h-3.5 w-3.5" />}
+                                            revisar duplicados
+                                        </Button>
+                                        {dupChecked && duplicados.length === 0 && (
+                                            <p className="text-xs text-emerald-700 dark:text-emerald-300">sin edificios duplicados detectados.</p>
+                                        )}
+                                        {duplicados.length > 0 && (
+                                            <div className="rounded-md border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-2.5 space-y-1.5">
+                                                <p className="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                                                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                                                    posibles edificios duplicados ({duplicados.length})
+                                                </p>
+                                                {duplicados.map(d => (
+                                                    <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-200 dark:border-amber-900/60 bg-white dark:bg-zinc-950 px-2 py-1 text-[11px]">
+                                                        <span>
+                                                            <strong className="text-zinc-900 dark:text-zinc-100">#{d.id} {d.nombre}</strong>
+                                                            <span className="text-zinc-500 dark:text-zinc-400 ml-1.5">{d.motivo}</span>
+                                                            {d.administrador_nombre && <span className="ml-1.5">· {d.administrador_nombre}</span>}
+                                                        </span>
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            className="h-6 px-2 text-[11px]"
+                                                            onClick={() => router.push(`/dashboard/edificios/${d.id}`)}
+                                                        >
+                                                            ver existente
+                                                        </Button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         </div>
 
@@ -400,9 +484,11 @@ export function BuildingWizard({ administradores, initialData = {}, mode = 'crea
                         Siguiente <ArrowRight className="ml-2 h-4 w-4" />
                     </Button>
                 ) : (
-                    <Button size={inChat ? "sm" : "default"} onClick={form.handleSubmit(onSubmit)} disabled={isSubmitting}>
-                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                        {mode === 'create' ? 'Confirmar Registro' : 'Guardar Cambios'}
+                    <Button size={inChat ? "sm" : "default"} onClick={form.handleSubmit(onSubmit)} disabled={isSubmitting || checkingDup}>
+                        {(isSubmitting || checkingDup) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                        {mode === 'create'
+                            ? (dupChecked && duplicados.length > 0 ? 'crear igual (confirmado)' : 'Confirmar Registro')
+                            : 'Guardar Cambios'}
                     </Button>
                 )}
             </CardFooter>

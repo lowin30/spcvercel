@@ -1,9 +1,9 @@
 "use client"
 
-import { BuildingWizard } from "@/components/buildings/building-wizard"
-import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { BuildingSmartCreate } from "@/components/buildings/building-smart-create"
 
 interface NuevoEdificioClientProps {
     administradores: any[]
@@ -11,19 +11,17 @@ interface NuevoEdificioClientProps {
 
 export default function NuevoEdificioClient({ administradores }: NuevoEdificioClientProps) {
     return (
-        <div className="space-y-6 pb-24">
-            <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                    <Button variant="ghost" size="sm" asChild className="mr-2">
-                        <Link href="/dashboard/edificios">
-                            <ArrowLeft className="h-4 w-4 mr-1" /> Volver
-                        </Link>
-                    </Button>
-                    <h1 className="text-2xl font-bold tracking-tight">Nuevo Edificio</h1>
-                </div>
+        <div className="space-y-3 pb-24 p-2 sm:p-4">
+            <div className="flex items-center gap-2 max-w-2xl mx-auto">
+                <Button variant="ghost" size="sm" asChild className="h-8 px-2">
+                    <Link href="/dashboard/edificios">
+                        <ArrowLeft className="h-4 w-4 mr-1" /> volver
+                    </Link>
+                </Button>
+                <h1 className="text-lg sm:text-xl font-bold tracking-tight lowercase">nuevo edificio</h1>
             </div>
 
-            <BuildingWizard administradores={administradores} mode="create" />
+            <BuildingSmartCreate administradores={administradores} />
         </div>
     )
 }

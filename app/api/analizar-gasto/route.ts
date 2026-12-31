@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Groq from "groq-sdk";
 import crypto from "crypto";
 import { VISION_MODEL, VISION_PROMPT } from "@/lib/ai/config";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 
 export const maxDuration = 30; // 30 segundos timeout Vercel
 
@@ -97,13 +98,27 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        // 2. ANALISIS CON GROQ (cadena de pensamiento para maxima precision numerica)
-        // Modelo primario: llama-4-scout-17b (modelo multimodal nativo de groq activo en 2026)
-        // Fallback automatico: reintento en el mismo modelo en caso de error transitorio
-        const MODELO_PRIMARIO = VISION_MODEL;
+        // 2. ANALISIS CON GROQ (lee ia_agentes si activo=true; sino usa flujo actual como respaldo)
+        const { data: agenteGastos } = await supabaseAdmin
+            .from("ia_agentes")
+            .select("modelo, instrucciones, activo")
+            .eq("slug", "gastos")
+            .maybeSingle();
+
+        const usarMotorGastos = Boolean(agenteGastos?.activo);
+        const MODELO_PRIMARIO = usarMotorGastos && agenteGastos?.modelo ? agenteGastos.modelo : VISION_MODEL;
         const MODELO_FALLBACK = VISION_MODEL;
 
-        const prompt = VISION_PROMPT;
+        const instruccionesGastosLimpias = usarMotorGastos && agenteGastos?.instrucciones
+            ? agenteGastos.instrucciones
+                .replace(/\{[^}]+\}/g, "")
+                .replace(/BORRADOR\s*\([^)]*\)\.?/gi, "")
+                .trim()
+            : "";
+
+        const prompt = instruccionesGastosLimpias
+            ? `${VISION_PROMPT}\n\nREGLAS ADICIONALES:\n${instruccionesGastosLimpias}`
+            : VISION_PROMPT;
 
         let chatCompletion;
         let modeloUsado = MODELO_PRIMARIO;

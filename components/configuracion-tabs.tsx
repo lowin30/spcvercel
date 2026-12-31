@@ -17,6 +17,7 @@ import { AdministradoresTab } from "@/components/administradores-tab"
 import { EstadosTab } from "@/components/estados-tab"
 import { CloudinaryDashboard } from "@/components/cloudinary-dashboard-simple"
 import { PromptsManager } from "@/components/admin/prompts-manager"
+import { AgentesIAManager } from "@/components/admin/agentes-ia-manager"
 
 interface ConfiguracionTabsProps {
   user: any
@@ -140,6 +141,10 @@ export default function ConfiguracionTabs({
               <Cpu className="h-4 w-4" />
               <span>Inteligencia Artificial</span>
             </SelectItem>
+            <SelectItem value="agentes-ia" className="flex items-center gap-2">
+              <Cpu className="h-4 w-4" />
+              <span>Agentes IA</span>
+            </SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -182,6 +187,10 @@ export default function ConfiguracionTabs({
           <TabsTrigger value="ia" className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
             <Cpu className="h-3.5 w-3.5 flex-shrink-0" />
             <span>ia</span>
+          </TabsTrigger>
+          <TabsTrigger value="agentes-ia" className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm">
+            <Cpu className="h-3.5 w-3.5 flex-shrink-0" />
+            <span>agentes ia</span>
           </TabsTrigger>
         </TabsList>
       </div>
@@ -281,6 +290,10 @@ export default function ConfiguracionTabs({
 
       <TabsContent value="ia" className="space-y-4 mt-4 mb-4">
         <PromptsManager />
+      </TabsContent>
+
+      <TabsContent value="agentes-ia" className="space-y-4 mt-4 mb-4">
+        <AgentesIAManager />
       </TabsContent>
     </Tabs>
   )

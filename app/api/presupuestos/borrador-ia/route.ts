@@ -91,12 +91,28 @@ export async function POST(req: NextRequest) {
             )
         }
 
-        // Cargar catálogo activo real desde Supabase (el servidor es la única fuente de precios)
-        const { data: productos, error: prodError } = await supabaseAdmin
-            .from("productos")
-            .select("id, code, nombre, descripcion, palabras_clave, precio, origen_precio, categorias_productos(nombre)")
-            .eq("activo", true)
-            .order("code", { ascending: true })
+        // Leer configuracion del motor ia_agentes (si esta apagado, se usa el flujo actual como respaldo)
+        const [{ data: agenteRow }, { data: productos, error: prodError }] = await Promise.all([
+            supabaseAdmin
+                .from("ia_agentes")
+                .select("modelo, instrucciones, activo")
+                .eq("slug", "presupuestos")
+                .maybeSingle(),
+            supabaseAdmin
+                .from("productos")
+                .select("id, code, nombre, descripcion, palabras_clave, precio, origen_precio, categorias_productos(nombre)")
+                .eq("activo", true)
+                .order("code", { ascending: true }),
+        ])
+
+        const usarMotorAgente = Boolean(agenteRow?.activo)
+        const modeloActivo = usarMotorAgente && agenteRow?.modelo ? agenteRow.modelo : GROQ_MODEL
+        const instruccionesLimpias = usarMotorAgente && agenteRow?.instrucciones
+            ? agenteRow.instrucciones
+                .replace(/\{[^}]+\}/g, "")
+                .replace(/BORRADOR\s*\([^)]*\)\.?/gi, "")
+                .trim()
+            : ""
 
         if (prodError || !productos) {
             console.error("[borrador-ia] Error cargando productos:", prodError)
@@ -113,7 +129,7 @@ export async function POST(req: NextRequest) {
             return `- id: "${p.id}" | #${p.code} [${cat}] ${p.nombre}${kw}${desc}${flagPrecio}`
         }).join("\n")
 
-        const systemPrompt = `Sos un asistente técnico de presupuestos para mantenimiento de edificios en Argentina (SPC).
+        const systemPrompt = `${instruccionesLimpias ? `${instruccionesLimpias}\n\n` : ""}Sos un asistente técnico de presupuestos para mantenimiento de edificios en Argentina (SPC).
 Tu tarea es armar un BORRADOR de ítems para un presupuesto final, a partir de las notas del usuario y el catálogo real.
 
 REGLAS ESTRICTAS:
@@ -142,7 +158,7 @@ REGLAS ESTRICTAS:
         let rawContent = ""
         try {
             const completion = await groq.chat.completions.create({
-                model: GROQ_MODEL,
+                model: modeloActivo,
                 temperature: 0.1,
                 messages: [
                     { role: "system", content: systemPrompt },
@@ -157,7 +173,7 @@ REGLAS ESTRICTAS:
         } catch (schemaError: any) {
             console.warn("[borrador-ia] Fallback a json_object:", schemaError?.message)
             const completion = await groq.chat.completions.create({
-                model: GROQ_MODEL,
+                model: modeloActivo,
                 temperature: 0.1,
                 messages: [
                     { role: "system", content: systemPrompt + "\nFormato JSON exacto: {\"resumen\": string, \"items\": [{\"producto_id\": string|null, \"descripcion_redaccion\": string, \"cantidad\": number, \"es_material\": boolean, \"requiere_cotizar\": boolean, \"motivo\": string}], \"preguntas\": string[]}" },
@@ -219,7 +235,8 @@ REGLAS ESTRICTAS:
 
         return NextResponse.json({
             success: true,
-            model: GROQ_MODEL,
+            model: modeloActivo,
+            fuente_motor: usarMotorAgente ? "ia_agentes" : "respaldo",
             resumen: validated.data.resumen,
             preguntas: validated.data.preguntas,
             items: itemsEnriquecidos,

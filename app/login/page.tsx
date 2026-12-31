@@ -39,11 +39,8 @@ function LoginContent() {
     setLoadingGoogle(true)
     
     try {
-      // 🛡️ SINCRONIZACIÓN PLATINUM: Redirección Dinámica Segura
-      const isProduction = !window.location.hostname.includes('localhost') && !window.location.hostname.includes('127.0.0.1');
-      const redirectUrl = isProduction 
-        ? 'https://spcvercel.vercel.app/auth/callback' 
-        : `${window.location.origin}/auth/callback`
+      // Redirección al mismo dominio (en producción es https://spcvercel.vercel.app/auth/callback; en preview vuelve al preview)
+      const redirectUrl = `${window.location.origin}/auth/callback`
 
       
       const { error } = await supabase.auth.signInWithOAuth({
