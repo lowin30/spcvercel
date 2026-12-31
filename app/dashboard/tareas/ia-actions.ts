@@ -155,3 +155,28 @@ export async function buscarEdificiosIAAction(query: string) {
         return { success: false, data: [] }
     }
 }
+
+/**
+ * Lista administradores activos para el selector del modal global "Pegar mensaje".
+ */
+export async function listarAdministradoresParaIAAction() {
+    try {
+        const user = await validateSessionAndGetUser()
+        if (!user || !["admin", "supervisor"].includes(user.rol)) {
+            return { success: false, data: [] as { id: string; nombre: string }[] }
+        }
+        const { data, error } = await supabaseAdmin
+            .from("administradores")
+            .select("id, nombre")
+            .eq("estado", "activo")
+            .order("nombre", { ascending: true })
+
+        if (error) return { success: false, data: [] as { id: string; nombre: string }[] }
+        return {
+            success: true,
+            data: (data || []).map((a: any) => ({ id: String(a.id), nombre: a.nombre })),
+        }
+    } catch {
+        return { success: false, data: [] as { id: string; nombre: string }[] }
+    }
+}

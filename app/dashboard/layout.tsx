@@ -6,6 +6,7 @@ import { DashboardShell } from "@/components/dashboard-shell"
 import { createClient } from "@/lib/supabase-client"
 import { MicroTareaTool } from "@/components/platinum/tools/microtareas/MicroTareaTool"
 import { MicroTareaFAB } from "@/components/platinum/tools/microtareas/MicroTareaFAB"
+import { PegarMensajeFAB } from "@/components/ia/pegar-mensaje-fab"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -52,6 +53,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       </DashboardShell>
       <Suspense fallback={null}>
         <MicroTareaTool />
+        <PegarMensajeFAB userRol={userDetails?.rol} />
         <MicroTareaFAB />
       </Suspense>
       <Toaster />
