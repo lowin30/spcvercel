@@ -31,8 +31,9 @@ documento maestro de seguimiento de la arquitectura de agentes ia en `spc`.
 
 ## 3. archivos creados / modificados por etapa
 
-### productos y presupuestos (commits previos en `main`: `4cb5142`, `02bddc4`, `acc431f`)
-- `app/api/presupuestos/borrador-ia/route.ts`: borrador con groq cruzando siempre `producto_id` contra `public.productos` (la ia nunca fija precios), usa `desc_base` real completa y garantiza depto al final del primer item.
+### productos y presupuestos (commits previos en `main`: `4cb5142`, `02bddc4`, `acc431f`, y fix TPM en `main`)
+- `app/api/presupuestos/borrador-ia/route.ts`: preselecciona ~15 productos candidatos por `nombre`, `descripcion`, `palabras_clave` (siempre incluyendo `Materiales`), mide tokens antes de enviar y recorta candidatos para quedar holgado bajo `8000 TPM`, manda descripcion completa en **una** llamada para completar `{variables}`, devuelve `variables_pendientes`, el precio sale siempre de `public.productos`, y ante Groq `413`/`429` responde `fallbackManual: true` con aviso claro (sin `500`).
+- `components/platinum/tools/pf/PFCreatePlatinumForm.tsx`: muestra aviso `fallbackManual` / limite temporal y **bloquea guardar** si algun item contiene una `{variable}` sin completar.
 - `PFCreatePlatinumForm.tsx` / `actions-productos.ts` / `loader-unified.ts` / `item-presupuesto-modal.tsx`: boton `guardar como producto`, `usar desc. catálogo`, chips `#code · origen_precio` y comparativa en vivo contra `PB`.
 
 ### base "mensaje -> tarea"

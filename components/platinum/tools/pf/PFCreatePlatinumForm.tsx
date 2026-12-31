@@ -169,7 +169,11 @@ export function PFCreatePlatinumForm({ task, catalogs, initialPb, initialData }:
             })
             const data = await res.json()
             if (!res.ok || !data.success) {
-                toast.error(data.error || "No se pudo generar el borrador.")
+                if (data.fallbackManual || data.rateLimited) {
+                    toast.warning(data.error || "La IA alcanzó el límite temporal. Podés seguir cargando los ítems a mano.")
+                } else {
+                    toast.error(data.error || "No se pudo generar el borrador.")
+                }
                 return
             }
             setIaResult({
@@ -308,6 +312,12 @@ export function PFCreatePlatinumForm({ task, catalogs, initialPb, initialData }:
     const handleSave = async () => {
         if (items.length === 0) {
             toast.error("debes agregar al menos un ítem al presupuesto.")
+            return
+        }
+        const itemConVariable = items.find(i => /\{[^}]+\}/.test(i.descripcion || ""))
+        if (itemConVariable) {
+            const vars = (itemConVariable.descripcion.match(/\{[^}]+\}/g) || []).join(", ")
+            toast.error(`Completá las variables pendientes (${vars}) antes de guardar el presupuesto.`)
             return
         }
 
